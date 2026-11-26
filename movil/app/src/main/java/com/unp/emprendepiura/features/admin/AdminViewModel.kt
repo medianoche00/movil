@@ -127,13 +127,14 @@ class AdminViewModel(
     fun resolverEmprendimiento(
         tienda: Emprendimiento,
         nuevoEstado: EstadoEmprendimiento,
+        motivo: String = "",
         onResuelto: () -> Unit
     ) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, exito = null) }
             try {
                 withContext(Dispatchers.IO) {
-                    adminRepo.resolverEmprendimiento(tienda.id, nuevoEstado)
+                    adminRepo.resolverEmprendimiento(tienda.id, nuevoEstado, motivo)
                 }
                 cargarTodo()
                 _state.update {

@@ -67,11 +67,26 @@ data class Orden(
     val total: Double,
     val estado: EstadoOrden = EstadoOrden.PENDIENTE,
     val notasComprador: String = "",
+    val motivoCierre: String = "",
+    val resueltoPor: String = "",
     val creadoEn: String = "",
+    val actualizadoEn: String = "",
+    val entregadoEn: String = "",
+    val canceladoEn: String = "",
     val nombreTienda: String = "",
     val nombreComprador: String = "",
     val items: List<OrdenItem> = emptyList()
-)
+) {
+    val estaFinalizada: Boolean
+        get() = estado == EstadoOrden.ENTREGADO || estado == EstadoOrden.CANCELADO
+
+    val fechaCierreIso: String
+        get() = when (estado) {
+            EstadoOrden.ENTREGADO -> entregadoEn.ifBlank { actualizadoEn }
+            EstadoOrden.CANCELADO -> canceladoEn.ifBlank { actualizadoEn }
+            else -> actualizadoEn.ifBlank { creadoEn }
+        }
+}
 
 sealed interface OrdenRealtimeEvent {
     data class NuevaOrden(val orden: Orden) : OrdenRealtimeEvent

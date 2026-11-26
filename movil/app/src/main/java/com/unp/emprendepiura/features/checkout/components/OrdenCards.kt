@@ -1,154 +1,155 @@
 package com.unp.emprendepiura.features.checkout.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.unp.emprendepiura.core.theme.AppleNavigationEasing
 import com.unp.emprendepiura.core.theme.pressScale
 import com.unp.emprendepiura.core.theme.rememberPressInteraction
 import com.unp.emprendepiura.core.ui.StatusPillBadge
+import com.unp.emprendepiura.core.util.FechaHoraUtil
 import com.unp.emprendepiura.core.util.PiuraConstants
 import com.unp.emprendepiura.domain.model.EstadoOrden
+import com.unp.emprendepiura.domain.model.MetodoPago
 import com.unp.emprendepiura.domain.model.Orden
 
 /*
  * Archivo: OrdenCards.kt
- * Proposito: Tarjetas modulares para pedidos como Comprador (Mis Compras) y como Emprendedor
- *            (Por Entregar), ocultando el chat cuando el pedido ya se encuentra Entregado.
+ * Proposito: Tarjetas redisenadas estilo Apple para pedidos como Comprador (Mis Compras)
+ *            y como Emprendedor (Por Entregar), con progreso visual, PIN exclusivo en En Camino,
+ *            detalles claros desplegables en Actuales / siempre visibles en Historial y sin chat al finalizar.
  */
 @Composable
 fun OrdenCompraCard(
     orden: Orden,
     onCopiarPin: (String) -> Unit,
+    onVerComprobante: (String) -> Unit,
     onChatear: () -> Unit,
     onSolicitarConfirmarRecepcion: () -> Unit,
-    onCancelar: () -> Unit,
+    onSolicitarCancelar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorEstado = colorParaEstado(orden.estado)
-    val pedidoFinalizado = orden.estado == EstadoOrden.ENTREGADO || orden.estado == EstadoOrden.CANCELADO
+    val finalizado = orden.estaFinalizada
+    var detallesExpandido by remember(orden.id, finalizado) { mutableStateOf(finalizado) }
 
     ElevatedCard(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (finalizado) {
+                OrderStatusRibbon(orden = orden)
+            }
+
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = orden.nombreTienda.ifBlank { "Emprendimiento Piura" },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = orden.codigoOrden,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                StatusPillBadge(texto = orden.estado.etiqueta, color = colorEstado)
-            }
-
-            if (orden.estado == EstadoOrden.CONFIRMADO || orden.estado == EstadoOrden.EN_CAMINO) {
-                DynamicDeliveryPinCard(
-                    ordenId = orden.id,
-                    codigoOrden = orden.codigoOrden,
-                    onCopiarPin = onCopiarPin
+                OrderCardHeader(
+                    titulo = orden.nombreTienda.ifBlank { "Emprendimiento Piura" },
+                    esVendedor = false,
+                    orden = orden,
+                    colorEstado = colorEstado,
+                    mostrarBadge = !finalizado
                 )
-            } else if (orden.estado == EstadoOrden.ENTREGADO) {
-                BannerEntregaVerificada(texto = "Pedido entregado con éxito · Código verificado")
-            }
 
-            OrdenItemsResumen(orden = orden)
+                if (!finalizado) {
+                    OrderProgressStepper(estado = orden.estado)
+                }
 
-            if (!pedidoFinalizado) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val chatPress = rememberPressInteraction()
-                    OutlinedButton(
-                        onClick = onChatear,
-                        interactionSource = chatPress,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .pressScale(chatPress)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Chat, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Chatear", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
+                // PIN dinamico EXCLUSIVO en estado EN_CAMINO (en CONFIRMADO solo muestra preparacion)
+                when (orden.estado) {
+                    EstadoOrden.CONFIRMADO -> OrderPreparingCallout()
+                    EstadoOrden.EN_CAMINO -> DynamicDeliveryPinCard(
+                        ordenId = orden.id,
+                        codigoOrden = orden.codigoOrden,
+                        onCopiarPin = onCopiarPin
+                    )
+                    else -> Unit
+                }
 
-                    if (orden.estado == EstadoOrden.EN_CAMINO) {
-                        val confirmPress = rememberPressInteraction()
-                        Button(
-                            onClick = onSolicitarConfirmarRecepcion,
-                            interactionSource = confirmPress,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .weight(1.35f)
-                                .height(42.dp)
-                                .pressScale(confirmPress)
-                        ) {
-                            Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "Confirmar Pedido",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                OrderItemsSummaryBox(orden = orden)
+
+                OrderLogisticsAndDetailsBlock(
+                    orden = orden,
+                    finalizado = finalizado,
+                    detallesExpandido = detallesExpandido,
+                    onToggleDetalles = { detallesExpandido = !detallesExpandido },
+                    onVerComprobante = onVerComprobante
+                )
+
+                if (!finalizado) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (orden.estado == EstadoOrden.EN_CAMINO) {
+                            val confirmPress = rememberPressInteraction()
+                            Button(
+                                onClick = onSolicitarConfirmarRecepcion,
+                                interactionSource = confirmPress,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF15803D),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .pressScale(confirmPress)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = "Confirmar Pedido (Ya recibí)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    }
 
-                    if (orden.estado == EstadoOrden.PENDIENTE) {
-                        val cancelPress = rememberPressInteraction()
-                        OutlinedButton(
-                            onClick = onCancelar,
-                            interactionSource = cancelPress,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .pressScale(cancelPress)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Cancelar", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            ChatActionButton(onClick = onChatear, modifier = Modifier.weight(1f))
+                            DestructiveOrderButton(
+                                texto = "Cancelar Pedido",
+                                onClick = onSolicitarCancelar,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -162,165 +163,144 @@ fun OrdenVentaCard(
     orden: Orden,
     onVerComprobante: (String) -> Unit,
     onChatearComprador: () -> Unit,
-    onAvanzarEstado: (EstadoOrden) -> Unit,
+    onSolicitarConfirmar: () -> Unit,
+    onSolicitarRechazar: () -> Unit,
+    onSolicitarMarcarEnCamino: () -> Unit,
+    onSolicitarCancelar: () -> Unit,
     onAbrirValidacionPin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorEstado = colorParaEstado(orden.estado)
-    val pedidoFinalizado = orden.estado == EstadoOrden.ENTREGADO || orden.estado == EstadoOrden.CANCELADO
+    val finalizado = orden.estaFinalizada
+    var detallesExpandido by remember(orden.id, finalizado) { mutableStateOf(finalizado) }
 
     ElevatedCard(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (finalizado) {
+                OrderStatusRibbon(orden = orden)
+            }
+
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = orden.nombreComprador.ifBlank { "Comprador EmprendePiura" },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${orden.codigoOrden} · ${orden.metodoPago.etiqueta}",
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                OrderCardHeader(
+                    titulo = orden.nombreComprador.ifBlank { "Comprador EmprendePiura" },
+                    esVendedor = true,
+                    orden = orden,
+                    colorEstado = colorEstado,
+                    mostrarBadge = !finalizado
+                )
+
+                if (!finalizado) {
+                    OrderProgressStepper(estado = orden.estado)
                 }
-                Spacer(Modifier.width(8.dp))
-                StatusPillBadge(texto = orden.estado.etiqueta, color = colorEstado)
-            }
 
-            if (orden.comprobanteUrl.isNotBlank()) {
-                val compPress = rememberPressInteraction()
-                OutlinedButton(
-                    onClick = { onVerComprobante(orden.comprobanteUrl) },
-                    interactionSource = compPress,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                    modifier = Modifier.pressScale(compPress)
-                ) {
-                    Icon(Icons.Default.Receipt, null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = buildString {
-                            append("Ver comprobante Yape/Plin")
-                            if (orden.codigoOperacion.isNotBlank()) append(" (${orden.codigoOperacion})")
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                if (orden.estado == EstadoOrden.EN_CAMINO) {
+                    SellerEnCaminoPinHint()
                 }
-            }
 
-            OrdenItemsResumen(orden = orden)
+                OrderItemsSummaryBox(orden = orden)
 
-            if (orden.estado == EstadoOrden.ENTREGADO) {
-                BannerEntregaVerificada(texto = "Entrega completada · Código verificado")
-            } else if (!pedidoFinalizado) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val chatPress = rememberPressInteraction()
-                    OutlinedButton(
-                        onClick = onChatearComprador,
-                        interactionSource = chatPress,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .weight(0.95f)
-                            .height(42.dp)
-                            .pressScale(chatPress)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Chat, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Chatear", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
+                OrderLogisticsAndDetailsBlock(
+                    orden = orden,
+                    finalizado = finalizado,
+                    detallesExpandido = detallesExpandido,
+                    onToggleDetalles = { detallesExpandido = !detallesExpandido },
+                    onVerComprobante = onVerComprobante
+                )
 
-                    val actionPress = rememberPressInteraction()
-                    when (orden.estado) {
-                        EstadoOrden.PENDIENTE -> {
-                            Button(
-                                onClick = { onAvanzarEstado(EstadoOrden.CONFIRMADO) },
-                                interactionSource = actionPress,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .weight(1.35f)
-                                    .height(42.dp)
-                                    .pressScale(actionPress)
-                            ) {
-                                Text(
-                                    text = "Confirmar Pedido",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                if (!finalizado) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val primaryPress = rememberPressInteraction()
+                        when (orden.estado) {
+                            EstadoOrden.PENDIENTE -> {
+                                Button(
+                                    onClick = onSolicitarConfirmar,
+                                    interactionSource = primaryPress,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF2563EB),
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .pressScale(primaryPress)
+                                ) {
+                                    Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Confirmar Pedido", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            EstadoOrden.CONFIRMADO -> {
+                                Button(
+                                    onClick = onSolicitarMarcarEnCamino,
+                                    interactionSource = primaryPress,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF0D9488),
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .pressScale(primaryPress)
+                                ) {
+                                    Icon(Icons.Default.LocalShipping, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Marcar En Camino", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            EstadoOrden.EN_CAMINO -> {
+                                Button(
+                                    onClick = onAbrirValidacionPin,
+                                    interactionSource = primaryPress,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF15803D),
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .pressScale(primaryPress)
+                                ) {
+                                    Icon(Icons.Default.Lock, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Validar PIN (6 dígitos)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            else -> Unit
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ChatActionButton(onClick = onChatearComprador, modifier = Modifier.weight(1f))
+                            if (orden.estado == EstadoOrden.PENDIENTE) {
+                                DestructiveOrderButton(
+                                    texto = "Rechazar",
+                                    onClick = onSolicitarRechazar,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                DestructiveOrderButton(
+                                    texto = "Cancelar Pedido",
+                                    onClick = onSolicitarCancelar,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
-                        EstadoOrden.CONFIRMADO -> {
-                            Button(
-                                onClick = { onAvanzarEstado(EstadoOrden.EN_CAMINO) },
-                                interactionSource = actionPress,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .weight(1.35f)
-                                    .height(42.dp)
-                                    .pressScale(actionPress)
-                            ) {
-                                Text(
-                                    text = "Marcar En Camino",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        EstadoOrden.EN_CAMINO -> {
-                            Button(
-                                onClick = onAbrirValidacionPin,
-                                interactionSource = actionPress,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .weight(1.4f)
-                                    .height(42.dp)
-                                    .pressScale(actionPress)
-                            ) {
-                                Icon(Icons.Default.Lock, null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = "Validar PIN",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        else -> Unit
                     }
                 }
             }
@@ -329,79 +309,345 @@ fun OrdenVentaCard(
 }
 
 @Composable
-private fun OrdenItemsResumen(orden: Orden) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        orden.items.forEach { it ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "${it.cantidad}x ${it.tituloSnapshot}",
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = PiuraConstants.formatearSoles(it.subtotal),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
+private fun OrderCardHeader(
+    titulo: String,
+    esVendedor: Boolean,
+    orden: Orden,
+    colorEstado: Color,
+    mostrarBadge: Boolean
+) {
+    val iniciales = remember(titulo) {
+        titulo.trim().split(" ").filter { it.isNotBlank() }.take(2)
+            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+            .joinToString("")
+            .ifBlank { "EP" }
     }
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    val creadoCorto = remember(orden.creadoEn) { FechaHoraUtil.formatearCorto(orden.creadoEn) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(orden.tipoEntrega.etiqueta, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(
-                text = orden.direccionOPunto,
-                fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (orden.notasComprador.isNotBlank()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(colorEstado.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (esVendedor) {
+                    Text(
+                        text = iniciales,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp,
+                        color = colorEstado
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Storefront,
+                        contentDescription = null,
+                        tint = colorEstado,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = titulo,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (esVendedor) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "Cliente",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "Nota: ${orden.notasComprador}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = buildString {
+                        append(orden.codigoOrden)
+                        if (creadoCorto.isNotBlank()) append(" · $creadoCorto")
+                    },
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = PiuraConstants.formatearSoles(orden.total),
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 17.sp,
-            color = MaterialTheme.colorScheme.primary
-        )
+
+        if (mostrarBadge) {
+            Spacer(Modifier.width(8.dp))
+            StatusPillBadge(texto = orden.estado.etiqueta, color = colorEstado)
+        }
     }
 }
 
 @Composable
-private fun BannerEntregaVerificada(texto: String) {
+private fun OrderItemsSummaryBox(orden: Orden) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF15803D).copy(alpha = 0.12f),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Default.Verified, null, tint = Color(0xFF15803D), modifier = Modifier.size(18.dp))
-            Text(
-                text = texto,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF15803D)
-            )
+            orden.items.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Text(
+                                text = "${item.cantidad}x",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = item.tituloSnapshot,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = PiuraConstants.formatearSoles(item.subtotal),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Wallet,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = buildString {
+                            append(if (orden.metodoPago == MetodoPago.YAPE_PLIN) "Yape / Plin" else "Contra entrega")
+                            if (orden.codigoOperacion.isNotBlank()) append(" · Op. ${orden.codigoOperacion}")
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = PiuraConstants.formatearSoles(orden.total),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.5.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun OrderLogisticsAndDetailsBlock(
+    orden: Orden,
+    finalizado: Boolean,
+    detallesExpandido: Boolean,
+    onToggleDetalles: () -> Unit,
+    onVerComprobante: (String) -> Unit
+) {
+    if (finalizado) {
+        OrderDetailsPanel(
+            orden = orden,
+            esHistorial = true,
+            onVerComprobante = onVerComprobante
+        )
+    } else {
+        val chevRotation by animateFloatAsState(
+            targetValue = if (detallesExpandido) 180f else 0f,
+            animationSpec = tween(200, easing = AppleNavigationEasing),
+            label = "detailsChevron"
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = orden.direccionOPunto,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                val togglePress = rememberPressInteraction()
+                Surface(
+                    onClick = onToggleDetalles,
+                    interactionSource = togglePress,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                    modifier = Modifier.pressScale(togglePress)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = if (detallesExpandido) "Ocultar" else "Ver detalles",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .rotate(chevRotation)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = detallesExpandido,
+                enter = expandVertically(tween(220, easing = AppleNavigationEasing)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+            ) {
+                OrderDetailsPanel(
+                    orden = orden,
+                    esHistorial = false,
+                    onVerComprobante = onVerComprobante
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val press = rememberPressInteraction()
+    OutlinedButton(
+        onClick = onClick,
+        interactionSource = press,
+        shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        modifier = modifier
+            .height(41.dp)
+            .pressScale(press)
+    ) {
+        Icon(Icons.AutoMirrored.Filled.Chat, null, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(5.dp))
+        Text("Chatear", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun DestructiveOrderButton(
+    texto: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val press = rememberPressInteraction()
+    OutlinedButton(
+        onClick = onClick,
+        interactionSource = press,
+        shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.08f),
+            contentColor = MaterialTheme.colorScheme.error
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        modifier = modifier
+            .height(41.dp)
+            .pressScale(press)
+    ) {
+        Icon(Icons.Default.Cancel, null, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = texto,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

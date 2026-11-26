@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,12 +27,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unp.emprendepiura.core.util.PiuraConstants
 import com.unp.emprendepiura.domain.model.RolUsuario
 import com.unp.emprendepiura.features.auth.ui.components.EnrollmentFaceCard
 import com.unp.emprendepiura.features.auth.ui.components.EnrollmentFingerprintCard
+import com.unp.emprendepiura.features.legal.LegalDocumentType
 
 private val CATEGORIAS_REGISTRO_TIENDA = listOf(
     "Alimentos y Postres",
@@ -61,6 +64,7 @@ fun RegistroBiometricoScreen(
     fotoFacialUri: Uri?,
     rostroVerificado: Boolean,
     analizandoRostro: Boolean,
+    aceptoLegal: Boolean = false,
     saving: Boolean,
     esModoEdicion: Boolean = false,
     buscandoUsuario: Boolean = false,
@@ -77,6 +81,8 @@ fun RegistroBiometricoScreen(
     onPuntoEntregaTiendaChange: (String) -> Unit = {},
     onYapeTiendaChange: (String) -> Unit = {},
     onContrasenaChange: (String) -> Unit,
+    onAceptoLegalChange: (Boolean) -> Unit = {},
+    onAbrirDocumentoLegal: (LegalDocumentType) -> Unit = {},
     onVincularHuella: () -> Unit,
     onCapturarRostro: () -> Unit,
     onGuardarUsuario: () -> Unit,
@@ -93,12 +99,12 @@ fun RegistroBiometricoScreen(
                 title = {
                     Column {
                         Text(
-                            text = if (esModoEdicion) "Editar Perfil y Biometría" else "Crear Cuenta",
+                            text = if (esModoEdicion) "Editar Datos de Cuenta" else "Crear Cuenta",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
                         )
                         Text(
-                            text = if (esModoEdicion) "Actualiza tus datos, huella o rostro" else "Únete al Marketplace local de Piura",
+                            text = if (esModoEdicion) "Actualiza tus datos y opciones de acceso" else "Completa tus datos para comenzar",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -469,6 +475,40 @@ fun RegistroBiometricoScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ACCESO RÁPIDO",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = "Opcional",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "No necesitas registrar tu huella ni tu rostro para crear tu cuenta. Puedes activarlos ahora o después desde Mi Perfil.",
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     EnrollmentFingerprintCard(
                         vinculada = huellaVinculada,
                         onVincularClick = onVincularHuella
@@ -480,6 +520,77 @@ fun RegistroBiometricoScreen(
                         analizando = analizandoRostro,
                         onCapturarClick = onCapturarRostro
                     )
+                }
+            }
+
+            if (!esModoEdicion) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (aceptoLegal) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !saving) { onAceptoLegalChange(!aceptoLegal) }
+                        ) {
+                            Checkbox(
+                                checked = aceptoLegal,
+                                onCheckedChange = { if (!saving) onAceptoLegalChange(it) }
+                            )
+                            Text(
+                                text = "Acepto los documentos legales y el tratamiento de mis datos personales.",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, bottom = 2.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Términos de uso",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable { onAbrirDocumentoLegal(LegalDocumentType.TERMINOS) }
+                            )
+                            Text(
+                                text = "Política de privacidad",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable { onAbrirDocumentoLegal(LegalDocumentType.PRIVACIDAD) }
+                            )
+                            Text(
+                                text = "Datos y cumplimiento",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable { onAbrirDocumentoLegal(LegalDocumentType.DATOS) }
+                            )
+                        }
+                    }
                 }
             }
 

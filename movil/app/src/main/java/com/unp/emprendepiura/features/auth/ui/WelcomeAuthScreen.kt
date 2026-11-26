@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import com.unp.emprendepiura.core.theme.pressScale
 import com.unp.emprendepiura.core.theme.rememberPressInteraction
 import com.unp.emprendepiura.core.ui.EmprendePiuraBrandBadge
+import com.unp.emprendepiura.features.legal.LegalDocumentType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +69,7 @@ fun WelcomeAuthScreen(
     onOcultarContrasenaClick: () -> Unit,
     onConfirmarContrasena: () -> Unit,
     onIrARegistro: () -> Unit,
+    onAbrirDocumentoLegal: (LegalDocumentType) -> Unit = {},
     onVolver: () -> Unit = {},
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier
@@ -513,21 +515,6 @@ fun WelcomeAuthScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "v1.0 · Piura & UNP",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                )
-
-                Spacer(Modifier.height(12.dp))
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
@@ -547,6 +534,50 @@ fun WelcomeAuthScreen(
                         modifier = Modifier
                             .clickable(enabled = !loading) { onIrARegistro() }
                             .padding(vertical = 4.dp, horizontal = 4.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Privacidad",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable { onAbrirDocumentoLegal(LegalDocumentType.PRIVACIDAD) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                    Text("·", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "Términos de uso",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable { onAbrirDocumentoLegal(LegalDocumentType.TERMINOS) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                    Text("·", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "Datos y cumplimiento",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable { onAbrirDocumentoLegal(LegalDocumentType.DATOS) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     )
                 }
             }

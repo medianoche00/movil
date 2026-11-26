@@ -20,7 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,12 +38,18 @@ import com.unp.emprendepiura.core.theme.AppleNavigationEasing
 import com.unp.emprendepiura.core.theme.applePushSpring
 import com.unp.emprendepiura.core.theme.pressScale
 import com.unp.emprendepiura.core.theme.rememberPressInteraction
+import com.unp.emprendepiura.core.ui.AppleConfirmDialog
+import com.unp.emprendepiura.core.ui.ConfirmDialogTone
 import com.unp.emprendepiura.core.ui.EmprendePiuraBrandBadge
+import com.unp.emprendepiura.core.ui.MotivosEstandar
 import com.unp.emprendepiura.core.ui.StatusPillBadge
+import com.unp.emprendepiura.core.util.FechaHoraUtil
 import com.unp.emprendepiura.domain.model.Emprendimiento
 import com.unp.emprendepiura.domain.model.EstadoEmprendimiento
 import com.unp.emprendepiura.domain.model.RolUsuario
 import com.unp.emprendepiura.domain.model.Usuario
+import com.unp.emprendepiura.features.legal.LegalDocumentType
+import com.unp.emprendepiura.features.legal.LegalMenuSection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,10 +62,12 @@ fun PerfilMarketplaceScreen(
     onAbrirPedidosPorEntregar: () -> Unit,
     onAbrirMiTienda: () -> Unit,
     onSolicitarTienda: () -> Unit,
+    onCancelarSolicitudTienda: (String) -> Unit,
     onAbrirPanelAdmin: () -> Unit,
     onEditarDatosPerfil: () -> Unit,
     onRecapturarHuella: () -> Unit,
     onRecapturarRostro: () -> Unit,
+    onAbrirInformacionLegal: (LegalDocumentType) -> Unit,
     onIrALogin: () -> Unit,
     onIrARegistro: () -> Unit,
     onCerrarSesion: () -> Unit
@@ -106,6 +114,7 @@ fun PerfilMarketplaceScreen(
                     InvitadoPerfilContent(
                         darkTheme = darkTheme,
                         onToggleTheme = onToggleTheme,
+                        onAbrirInformacionLegal = onAbrirInformacionLegal,
                         onIrALogin = onIrALogin,
                         onIrARegistro = onIrARegistro
                     )
@@ -117,10 +126,12 @@ fun PerfilMarketplaceScreen(
                         onAbrirPedidosPorEntregar = onAbrirPedidosPorEntregar,
                         onAbrirMiTienda = onAbrirMiTienda,
                         onSolicitarTienda = onSolicitarTienda,
+                        onCancelarSolicitudTienda = onCancelarSolicitudTienda,
                         onAbrirPanelAdmin = onAbrirPanelAdmin,
                         onEditarDatosPerfil = onEditarDatosPerfil,
                         onRecapturarHuella = onRecapturarHuella,
                         onRecapturarRostro = onRecapturarRostro,
+                        onAbrirInformacionLegal = onAbrirInformacionLegal,
                         onCerrarSesion = onCerrarSesion
                     )
                 }
@@ -135,6 +146,7 @@ fun PerfilMarketplaceScreen(
 private fun InvitadoPerfilContent(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    onAbrirInformacionLegal: (LegalDocumentType) -> Unit,
     onIrALogin: () -> Unit,
     onIrARegistro: () -> Unit
 ) {
@@ -227,8 +239,8 @@ private fun InvitadoPerfilContent(
                         GuestBenefitRow(
                             icon = Icons.Default.Fingerprint,
                             tint = Color(0xFFD97706),
-                            titulo = "Acceso rápido y biométrico",
-                            subtitulo = "Protege tu cuenta con huella dactilar y rostro facial"
+                            titulo = "Acceso rápido opcional",
+                            subtitulo = "Activa huella o reconocimiento facial cuando lo desees"
                         )
                     }
                 }
@@ -370,6 +382,8 @@ private fun InvitadoPerfilContent(
         }
     }
 
+    LegalMenuSection(onAbrirDocumento = onAbrirInformacionLegal)
+
     Text(
         text = "EmprendePiura · Comercio Local UNP · v1.0",
         fontSize = 11.sp,
@@ -417,12 +431,16 @@ private fun UsuarioAutenticadoContent(
     onAbrirPedidosPorEntregar: () -> Unit,
     onAbrirMiTienda: () -> Unit,
     onSolicitarTienda: () -> Unit,
+    onCancelarSolicitudTienda: (String) -> Unit,
     onAbrirPanelAdmin: () -> Unit,
     onEditarDatosPerfil: () -> Unit,
     onRecapturarHuella: () -> Unit,
     onRecapturarRostro: () -> Unit,
+    onAbrirInformacionLegal: (LegalDocumentType) -> Unit,
     onCerrarSesion: () -> Unit
 ) {
+    var verDetallesSolicitud by remember { mutableStateOf(false) }
+    var confirmarCancelarSolicitud by remember { mutableStateOf(false) }
     ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -487,34 +505,119 @@ private fun UsuarioAutenticadoContent(
                 )
             }
             EstadoEmprendimiento.PENDIENTE -> {
+                val fechaEnvio = FechaHoraUtil.formatearFechaHora(miTienda.creadoEn)
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFD97706).copy(alpha = 0.10f),
-                    border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.40f)),
+                    tonalElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Solicitud enviada",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.5.sp
-                            )
-                            StatusPillBadge(texto = "Esperando respuesta", color = Color(0xFFD97706))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(Color(0xFFD97706).copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = Color(0xFFD97706),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Solicitud enviada",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    )
+                                    Text(
+                                        text = miTienda.nombreTienda,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            StatusPillBadge(texto = "En revisión", color = Color(0xFFD97706))
                         }
+
                         Text(
-                            text = "${miTienda.nombreTienda} · Tu solicitud fue enviada y está esperando la respuesta del administrador.",
+                            text = if (fechaEnvio.isNotBlank()) {
+                                "Enviada el $fechaEnvio · Esperando respuesta del administrador."
+                            } else {
+                                "Tu solicitud fue enviada y está esperando respuesta del administrador."
+                            },
                             fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            lineHeight = 16.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val detPress = rememberPressInteraction()
+                            OutlinedButton(
+                                onClick = { verDetallesSolicitud = true },
+                                interactionSource = detPress,
+                                shape = RoundedCornerShape(13.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .pressScale(detPress)
+                            ) {
+                                Icon(Icons.Default.Description, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Ver detalles", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+
+                            val cancelSolPress = rememberPressInteraction()
+                            OutlinedButton(
+                                onClick = { confirmarCancelarSolicitud = true },
+                                interactionSource = cancelSolPress,
+                                shape = RoundedCornerShape(13.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.08f),
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .pressScale(cancelSolPress)
+                            ) {
+                                Icon(Icons.Default.Cancel, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Cancelar solicitud", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }
@@ -566,7 +669,13 @@ private fun UsuarioAutenticadoContent(
                                     fontSize = 13.5.sp
                                 )
                                 Text(
-                                    text = "Tu emprendimiento fue rechazado por administración. Puedes corregir los datos y volver a intentarlo.",
+                                    text = buildString {
+                                        append("Tu emprendimiento fue rechazado por administración.")
+                                        if (miTienda.motivoRevision.isNotBlank()) {
+                                            append(" Motivo: ${miTienda.motivoRevision}.")
+                                        }
+                                        append(" Puedes corregir los datos y volver a intentarlo.")
+                                    },
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -599,7 +708,7 @@ private fun UsuarioAutenticadoContent(
     }
 
     Text(
-        text = "CUENTA Y SEGURIDAD BIOMÉTRICA",
+        text = "CUENTA Y SEGURIDAD",
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -617,17 +726,19 @@ private fun UsuarioAutenticadoContent(
         icon = Icons.Default.Fingerprint,
         tint = Color(0xFF15803D),
         titulo = if (usuario.huella.isBlank()) "Vincular Huella Dactilar" else "Cambiar Huella Dactilar",
-        subtitulo = "Configura tu huella en el lector físico del dispositivo",
+        subtitulo = if (usuario.huella.isBlank()) "Opcional · Actívala cuando quieras" else "Actualiza tu huella en el lector del teléfono",
         onClick = onRecapturarHuella
     )
 
     PerfilActionCard(
         icon = Icons.Default.Face,
         tint = Color(0xFF0D9488),
-        titulo = if (usuario.vectorFacial.isBlank()) "Registrar Rostro Facial" else "Recapturar Rostro Facial",
-        subtitulo = "Actualiza tu reconocimiento facial con MobileFaceNet",
+        titulo = if (usuario.vectorFacial.isBlank()) "Registrar Reconocimiento Facial" else "Actualizar Reconocimiento Facial",
+        subtitulo = if (usuario.vectorFacial.isBlank()) "Opcional · Actívalo cuando quieras" else "Actualiza tu rostro para acceso rápido",
         onClick = onRecapturarRostro
     )
+
+    LegalMenuSection(onAbrirDocumento = onAbrirInformacionLegal)
 
     Spacer(Modifier.height(6.dp))
 
@@ -646,6 +757,32 @@ private fun UsuarioAutenticadoContent(
         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Cerrar Sesión", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+
+    if (verDetallesSolicitud && miTienda != null && miTienda.estado == EstadoEmprendimiento.PENDIENTE) {
+        SolicitudDetallesDialog(
+            tienda = miTienda,
+            onSolicitarCancelar = {
+                verDetallesSolicitud = false
+                confirmarCancelarSolicitud = true
+            },
+            onDismiss = { verDetallesSolicitud = false }
+        )
+    }
+
+    if (confirmarCancelarSolicitud && miTienda != null && miTienda.estado == EstadoEmprendimiento.PENDIENTE) {
+        AppleConfirmDialog(
+            titulo = "¿Cancelar tu solicitud?",
+            mensaje = "Se retirará tu solicitud para abrir \"${miTienda.nombreTienda}\" y podrás enviar una nueva cuando lo desees.",
+            textoConfirmar = "Sí, cancelar",
+            tono = ConfirmDialogTone.DANGER,
+            motivos = MotivosEstandar.CANCELAR_SOLICITUD_TIENDA,
+            onDismiss = { confirmarCancelarSolicitud = false },
+            onConfirm = { motivo ->
+                confirmarCancelarSolicitud = false
+                onCancelarSolicitudTienda(motivo)
+            }
+        )
     }
 }
 

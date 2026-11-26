@@ -76,6 +76,7 @@ class BiometricViewModel(
                 regFotoFacialUri = null,
                 regFotoFacialBytes = null,
                 regVectorFacial = "",
+                regAceptoLegal = false,
                 esModoEdicion = false,
                 buscandoUsuarioDni = false,
                 regDniError = null,
@@ -135,6 +136,7 @@ class BiometricViewModel(
     fun onRegPuntoEntregaTiendaChange(v: String) = _state.update { it.copy(regPuntoEntregaTienda = v) }
     fun onRegYapeTiendaChange(v: String) = _state.update { it.copy(regYapeTienda = v.filter { c -> c.isDigit() }.take(9)) }
     fun onRegContrasenaChange(v: String) = _state.update { it.copy(regContrasena = v) }
+    fun onRegAceptoLegalChange(v: Boolean) = _state.update { it.copy(regAceptoLegal = v) }
 
     /**
      * Comprueba unicamente si el DNI ya esta en uso sin cargar ni exponer ningun dato personal.
@@ -189,6 +191,7 @@ class BiometricViewModel(
                 regFotoFacialUri = null,
                 regFotoFacialBytes = null,
                 regVectorFacial = "",
+                regAceptoLegal = false,
                 esModoEdicion = false,
                 buscandoUsuarioDni = false,
                 regDniError = null,
@@ -835,9 +838,8 @@ class BiometricViewModel(
             telefono = s.regTelefono,
             correo = s.regCorreo,
             contrasena = s.regContrasena,
-            huellaToken = s.regHuellaToken,
-            rostroListo = s.rostroRegistroListo,
-            esModoEdicion = s.esModoEdicion
+            esModoEdicion = s.esModoEdicion,
+            aceptoLegal = s.regAceptoLegal
         )
         if (error != null) {
             _state.update { it.copy(errorMessage = error, successMessage = null) }
@@ -969,6 +971,7 @@ class BiometricViewModel(
                         regFotoFacialUri = null,
                         regFotoFacialBytes = null,
                         regVectorFacial = "",
+                        regAceptoLegal = false,
                         regDniError = null,
                         errorMessage = null,
                         successMessage = mensajeExito

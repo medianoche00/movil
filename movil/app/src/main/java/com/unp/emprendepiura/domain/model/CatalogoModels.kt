@@ -47,7 +47,8 @@ data class Emprendimiento(
     val qrPagoUrl: String = "",
     val logoUrl: String = "",
     val estado: EstadoEmprendimiento = EstadoEmprendimiento.PENDIENTE,
-    val motivoRevision: String = ""
+    val motivoRevision: String = "",
+    val creadoEn: String = ""
 )
 
 data class Producto(

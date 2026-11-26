@@ -51,7 +51,9 @@ data class EmprendimientoDto(
     val logoUrl: String? = null,
     val estado: String = "PENDIENTE",
     @SerialName("motivo_revision")
-    val motivoRevision: String? = null
+    val motivoRevision: String? = null,
+    @SerialName("creado_en")
+    val creadoEn: String? = null
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -132,7 +134,8 @@ fun EmprendimientoDto.toDomain() = Emprendimiento(
     qrPagoUrl = qrPagoUrl.orEmpty(),
     logoUrl = logoUrl.orEmpty(),
     estado = EstadoEmprendimiento.fromRaw(estado),
-    motivoRevision = motivoRevision.orEmpty()
+    motivoRevision = motivoRevision.orEmpty(),
+    creadoEn = creadoEn.orEmpty()
 )
 
 fun ProductoDto.toDomain(

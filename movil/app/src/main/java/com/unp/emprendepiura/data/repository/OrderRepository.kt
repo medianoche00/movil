@@ -107,14 +107,32 @@ class OrderRepository {
         return hidratarItems(dtoList)
     }
 
-    suspend fun actualizarEstadoOrden(ordenId: String, nuevoEstado: EstadoOrden) {
-        SupaClient.client.postgrest.rpc(
-            function = "actualizar_estado_orden",
-            parameters = buildJsonObject {
-                put("p_orden_id", ordenId)
-                put("p_nuevo_estado", nuevoEstado.name)
-            }
-        )
+    suspend fun actualizarEstadoOrden(
+        ordenId: String,
+        nuevoEstado: EstadoOrden,
+        motivo: String = "",
+        resueltoPor: String = ""
+    ) {
+        val conDetalles = runCatching {
+            SupaClient.client.postgrest.rpc(
+                function = "actualizar_estado_orden",
+                parameters = buildJsonObject {
+                    put("p_orden_id", ordenId)
+                    put("p_nuevo_estado", nuevoEstado.name)
+                    put("p_motivo", motivo.trim())
+                    put("p_resuelto_por", resueltoPor.trim())
+                }
+            )
+        }
+        if (conDetalles.isFailure) {
+            SupaClient.client.postgrest.rpc(
+                function = "actualizar_estado_orden",
+                parameters = buildJsonObject {
+                    put("p_orden_id", ordenId)
+                    put("p_nuevo_estado", nuevoEstado.name)
+                }
+            )
+        }
     }
 
     /**

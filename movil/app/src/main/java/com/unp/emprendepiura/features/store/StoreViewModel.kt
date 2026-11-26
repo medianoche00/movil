@@ -151,6 +151,44 @@ class StoreViewModel(
         }
     }
 
+    fun cancelarSolicitudTienda(
+        usuarioId: String,
+        motivo: String = "",
+        onCancelada: () -> Unit = {}
+    ) {
+        if (usuarioId.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, error = null, exito = null) }
+            try {
+                withContext(Dispatchers.IO) {
+                    storeRepo.cancelarSolicitudPendiente(usuarioId)
+                }
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        miTienda = null,
+                        misProductos = emptyList(),
+                        error = null,
+                        exito = if (motivo.isNotBlank()) {
+                            "Solicitud cancelada ($motivo)."
+                        } else {
+                            "Solicitud cancelada correctamente."
+                        }
+                    )
+                }
+                onCancelada()
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        error = "No se pudo cancelar tu solicitud: ${e.message}",
+                        exito = null
+                    )
+                }
+            }
+        }
+    }
+
     fun guardarProducto(
         context: Context,
         productoExistente: Producto?,

@@ -75,6 +75,18 @@ class StoreRepository {
     }
 
     /**
+     * Permite al comprador retirar su solicitud de emprendimiento mientras este PENDIENTE.
+     */
+    suspend fun cancelarSolicitudPendiente(usuarioId: String) {
+        SupaClient.client.from("emprendimientos").delete {
+            filter {
+                eq("usuario_id", usuarioId)
+                eq("estado", "PENDIENTE")
+            }
+        }
+    }
+
+    /**
      * Observa cambios en tiempo real sobre el emprendimiento del usuario
      * (por ejemplo cuando el administrador aprueba o rechaza su solicitud).
      */

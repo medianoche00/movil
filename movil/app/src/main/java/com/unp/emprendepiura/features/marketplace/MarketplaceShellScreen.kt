@@ -48,6 +48,8 @@ import com.unp.emprendepiura.features.checkout.CartScreen
 import com.unp.emprendepiura.features.checkout.MisPedidosScreen
 import com.unp.emprendepiura.features.checkout.OrdersViewModel
 import com.unp.emprendepiura.features.checkout.PedidosSubTab
+import com.unp.emprendepiura.features.legal.InformacionLegalScreen
+import com.unp.emprendepiura.features.legal.LegalDocumentType
 import com.unp.emprendepiura.features.store.MiTiendaScreen
 import com.unp.emprendepiura.features.store.SolicitarTiendaScreen
 import com.unp.emprendepiura.features.store.StoreViewModel
@@ -74,6 +76,7 @@ private sealed class MarketSubRoute {
     data object SolicitarTienda : MarketSubRoute()
     data object MiTienda : MarketSubRoute()
     data object PanelAdmin : MarketSubRoute()
+    data class InformacionLegal(val documento: LegalDocumentType) : MarketSubRoute()
 }
 
 @Composable
@@ -346,6 +349,7 @@ fun MarketplaceShellScreen(
                                     procesandoCheckout = ordersState.procesandoCheckout,
                                     onChangeQty = catalogVm::cambiarCantidadCarrito,
                                     onRemoveItem = catalogVm::eliminarDeCarrito,
+                                    onRestaurarItem = catalogVm::restaurarEnCarrito,
                                     onConfirmarCheckout = { tiendaId, entrega, punto, pago, compUri, opCode, notas, items ->
                                         if (usuario == null) {
                                             onIrAAuth()
@@ -400,11 +404,13 @@ fun MarketplaceShellScreen(
                                                     onAbierto = { subRoute = MarketSubRoute.SalaChat }
                                                 )
                                             },
-                                            onCancelarOrden = { orden ->
+                                            onCancelarOrdenCompra = { orden, motivo ->
                                                 ordersVm.cambiarEstadoOrden(
                                                     ordenId = orden.id,
                                                     nuevoEstado = EstadoOrden.CANCELADO,
-                                                    compradorIdRefresh = usuario.id
+                                                    compradorIdRefresh = usuario.id,
+                                                    motivo = motivo,
+                                                    resueltoPor = "Cancelado por comprador · Stock restaurado"
                                                 )
                                                 catalogVm.cargarCatalogo()
                                             },
@@ -423,12 +429,14 @@ fun MarketplaceShellScreen(
                                                     onAbierto = { subRoute = MarketSubRoute.SalaChat }
                                                 )
                                             },
-                                            onAvanzarOrdenVenta = { orden, nuevoEstado ->
+                                            onCambiarEstadoVenta = { orden, nuevoEstado, motivo, resueltoPor ->
                                                 val tiendaId = tiendaAprobada?.id
                                                 ordersVm.cambiarEstadoOrden(
                                                     ordenId = orden.id,
                                                     nuevoEstado = nuevoEstado,
-                                                    emprendimientoIdRefresh = tiendaId
+                                                    emprendimientoIdRefresh = tiendaId,
+                                                    motivo = motivo,
+                                                    resueltoPor = resueltoPor
                                                 )
                                                 catalogVm.cargarCatalogo()
                                             },
@@ -462,6 +470,11 @@ fun MarketplaceShellScreen(
                                         subRoute = MarketSubRoute.MiTienda
                                     },
                                     onSolicitarTienda = { subRoute = MarketSubRoute.SolicitarTienda },
+                                    onCancelarSolicitudTienda = { motivo ->
+                                        if (usuario != null) {
+                                            storeVm.cancelarSolicitudTienda(usuario.id, motivo)
+                                        }
+                                    },
                                     onAbrirPanelAdmin = {
                                         adminVm.iniciarObservacionAdmin()
                                         subRoute = MarketSubRoute.PanelAdmin
@@ -469,6 +482,9 @@ fun MarketplaceShellScreen(
                                     onEditarDatosPerfil = onEditarPerfilBiometria,
                                     onRecapturarHuella = onRecapturarHuella,
                                     onRecapturarRostro = onRecapturarRostro,
+                                    onAbrirInformacionLegal = { doc ->
+                                        subRoute = MarketSubRoute.InformacionLegal(doc)
+                                    },
                                     onIrALogin = onIrAAuth,
                                     onIrARegistro = onIrARegistro,
                                     onCerrarSesion = onCerrarSesion
@@ -725,8 +741,8 @@ fun MarketplaceShellScreen(
                     onToggleUsuarioActivo = { u ->
                         adminVm.toggleUsuarioActivo(u, usuario?.id.orEmpty())
                     },
-                    onResolverTienda = { tienda, estado ->
-                        adminVm.resolverEmprendimiento(tienda, estado) {
+                    onResolverTienda = { tienda, estado, motivo ->
+                        adminVm.resolverEmprendimiento(tienda, estado, motivo) {
                             catalogVm.cargarCatalogo()
                             onRefrescarUsuario()
                             if (usuario != null) storeVm.cargarMiTienda(usuario.id)
@@ -745,6 +761,11 @@ fun MarketplaceShellScreen(
                         adminVm.detenerObservacionAdmin()
                         subRoute = MarketSubRoute.Tabs
                     }
+                )
+
+                is MarketSubRoute.InformacionLegal -> InformacionLegalScreen(
+                    documentoInicial = route.documento,
+                    onVolver = { subRoute = MarketSubRoute.Tabs }
                 )
             }
         }

@@ -62,16 +62,33 @@ fun EnrollmentFingerprintCard(
                 )
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Huella Dactilar",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Text(
+                            text = "Opcional",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 Text(
-                    text = "Huella Dactilar *",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = if (vinculada) "Huella registrada" else "Pendiente de vincular",
-                    fontSize = 12.sp,
+                    text = if (vinculada) "Huella registrada" else "Puedes configurarla después",
+                    fontSize = 11.5.sp,
                     color = if (vinculada) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -84,8 +101,8 @@ fun EnrollmentFingerprintCard(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = if (vinculada) "Recapturar" else "Capturar",
-                    fontSize = 13.sp,
+                    text = if (vinculada) "Cambiar" else "Agregar",
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -155,20 +172,40 @@ fun EnrollmentFaceCard(
                 }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Reconocimiento Facial *",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Reconocimiento Facial",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Text(
+                            text = "Opcional",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 Text(
                     text = when {
                         analizando -> "Analizando rostro..."
-                        rostroVerificado -> "Rostro verificado"
-                        else -> "Sin imagen capturada"
+                        rostroVerificado -> "Rostro registrado"
+                        else -> "Puedes configurarlo después"
                     },
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     color = if (rostroVerificado) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -188,8 +225,8 @@ fun EnrollmentFaceCard(
                     )
                 } else {
                     Text(
-                        text = if (rostroVerificado) "Recapturar" else "Capturar",
-                        fontSize = 13.sp,
+                        text = if (rostroVerificado) "Cambiar" else "Agregar",
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

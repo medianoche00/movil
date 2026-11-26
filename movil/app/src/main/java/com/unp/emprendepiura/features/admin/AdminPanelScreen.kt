@@ -30,7 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unp.emprendepiura.core.theme.pressScale
 import com.unp.emprendepiura.core.theme.rememberPressInteraction
+import com.unp.emprendepiura.core.ui.AppleConfirmDialog
+import com.unp.emprendepiura.core.ui.ConfirmDialogTone
 import com.unp.emprendepiura.core.ui.EmptyStateBox
+import com.unp.emprendepiura.core.ui.MotivosEstandar
 import com.unp.emprendepiura.core.ui.StatusPillBadge
 import com.unp.emprendepiura.core.util.PiuraConstants
 import com.unp.emprendepiura.domain.model.Categoria
@@ -47,7 +50,7 @@ fun AdminPanelScreen(
     miAdminUsuarioId: String,
     onRefresh: () -> Unit,
     onToggleUsuarioActivo: (Usuario) -> Unit,
-    onResolverTienda: (Emprendimiento, EstadoEmprendimiento) -> Unit,
+    onResolverTienda: (Emprendimiento, EstadoEmprendimiento, String) -> Unit,
     onCrearCategoria: (String) -> Unit,
     onToggleCategoria: (Categoria) -> Unit,
     onModerarProducto: (Producto) -> Unit,
@@ -257,7 +260,7 @@ private fun AdminStatsTab(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 KpiCard(
                     titulo = "Total Pedidos",
-                    subtitulo = "Auditar órdenes",
+                    subtitulo = "Ver historial y estados",
                     valor = s.totalOrdenes.toString(),
                     color = Color(0xFF6366F1),
                     onClick = onAbrirPedidos,
@@ -325,7 +328,7 @@ private fun AdminStoresTab(
     tiendas: List<Emprendimiento>,
     filtroInicial: EstadoEmprendimiento?,
     onFiltroChange: (EstadoEmprendimiento?) -> Unit,
-    onResolverTienda: (Emprendimiento, EstadoEmprendimiento) -> Unit
+    onResolverTienda: (Emprendimiento, EstadoEmprendimiento, String) -> Unit
 ) {
     var accionPendiente by remember { mutableStateOf<Pair<Emprendimiento, EstadoEmprendimiento>?>(null) }
 
@@ -452,47 +455,20 @@ private fun AdminStoresTab(
 
     accionPendiente?.let { (tienda, nuevoEstado) ->
         val esAprobacion = nuevoEstado == EstadoEmprendimiento.APROBADO
-        AlertDialog(
-            onDismissRequest = { accionPendiente = null },
-            icon = {
-                Icon(
-                    imageVector = if (esAprobacion) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                    contentDescription = null,
-                    tint = if (esAprobacion) Color(0xFF15803D) else MaterialTheme.colorScheme.error
-                )
+        AppleConfirmDialog(
+            titulo = if (esAprobacion) "¿Aprobar emprendimiento?" else "¿Rechazar emprendimiento?",
+            mensaje = if (esAprobacion) {
+                "¿Estás seguro de aprobar \"${tienda.nombreTienda}\"? El titular obtendrá acceso como Emprendedor y podrá publicar productos en el catálogo."
+            } else {
+                "¿Estás seguro de rechazar \"${tienda.nombreTienda}\"? Sus productos dejarán de mostrarse en el catálogo y el titular volverá a rol Comprador."
             },
-            title = {
-                Text(
-                    text = if (esAprobacion) "¿Aprobar emprendimiento?" else "¿Rechazar emprendimiento?",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = if (esAprobacion) {
-                        "¿Estás seguro de aprobar \"${tienda.nombreTienda}\"? El titular obtendrá acceso como Emprendedor y podrá publicar productos en el catálogo."
-                    } else {
-                        "¿Estás seguro de rechazar \"${tienda.nombreTienda}\"? Sus productos dejarán de mostrarse en el catálogo y el titular volverá a rol Comprador."
-                    }
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        accionPendiente = null
-                        onResolverTienda(tienda, nuevoEstado)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (esAprobacion) Color(0xFF15803D) else MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(if (esAprobacion) "Sí, aprobar" else "Sí, rechazar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { accionPendiente = null }) {
-                    Text("Cancelar")
-                }
+            textoConfirmar = if (esAprobacion) "Sí, aprobar" else "Sí, rechazar",
+            tono = if (esAprobacion) ConfirmDialogTone.SUCCESS else ConfirmDialogTone.DANGER,
+            motivos = if (esAprobacion) null else MotivosEstandar.RECHAZAR_TIENDA_ADMIN,
+            onDismiss = { accionPendiente = null },
+            onConfirm = { motivo ->
+                accionPendiente = null
+                onResolverTienda(tienda, nuevoEstado, motivo)
             }
         )
     }

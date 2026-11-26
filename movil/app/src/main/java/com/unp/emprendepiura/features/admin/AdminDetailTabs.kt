@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.unp.emprendepiura.core.ui.AppleConfirmDialog
+import com.unp.emprendepiura.core.ui.ConfirmDialogTone
 import com.unp.emprendepiura.core.ui.EmptyStateBox
 import com.unp.emprendepiura.core.ui.StatusPillBadge
 import com.unp.emprendepiura.core.util.PiuraConstants
@@ -264,45 +266,20 @@ fun AdminUsersTab(
 
     usuarioConfirmar?.let { target ->
         val vaADeshabilitar = target.activo
-        AlertDialog(
-            onDismissRequest = { usuarioConfirmar = null },
-            icon = {
-                Icon(
-                    imageVector = if (vaADeshabilitar) Icons.Default.Block else Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = if (vaADeshabilitar) MaterialTheme.colorScheme.error else Color(0xFF15803D)
-                )
+        AppleConfirmDialog(
+            titulo = if (vaADeshabilitar) "¿Deshabilitar usuario?" else "¿Habilitar usuario?",
+            mensaje = if (vaADeshabilitar) {
+                "¿Estás seguro de deshabilitar a ${target.nombre} (DNI ${target.dni})? No podrá iniciar sesión hasta que lo vuelvas a habilitar."
+            } else {
+                "¿Estás seguro de habilitar nuevamente la cuenta de ${target.nombre} (DNI ${target.dni})?"
             },
-            title = {
-                Text(
-                    text = if (vaADeshabilitar) "¿Deshabilitar usuario?" else "¿Habilitar usuario?",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = if (vaADeshabilitar) {
-                        "¿Estás seguro de deshabilitar a ${target.nombre} (DNI ${target.dni})? No podrá iniciar sesión hasta que lo vuelvas a habilitar."
-                    } else {
-                        "¿Estás seguro de habilitar nuevamente la cuenta de ${target.nombre} (DNI ${target.dni})?"
-                    }
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        usuarioConfirmar = null
-                        onToggleUsuarioActivo(target)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (vaADeshabilitar) MaterialTheme.colorScheme.error else Color(0xFF15803D)
-                    )
-                ) {
-                    Text(if (vaADeshabilitar) "Sí, deshabilitar" else "Sí, habilitar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { usuarioConfirmar = null }) { Text("Cancelar") }
+            textoConfirmar = if (vaADeshabilitar) "Sí, deshabilitar" else "Sí, habilitar",
+            tono = if (vaADeshabilitar) ConfirmDialogTone.DANGER else ConfirmDialogTone.SUCCESS,
+            icono = if (vaADeshabilitar) Icons.Default.Block else Icons.Default.CheckCircle,
+            onDismiss = { usuarioConfirmar = null },
+            onConfirm = {
+                usuarioConfirmar = null
+                onToggleUsuarioActivo(target)
             }
         )
     }

@@ -183,25 +183,32 @@ class CatalogViewModel(
 
     fun cambiarCantidadCarrito(productoId: String, delta: Int) {
         _state.update { s ->
-            val nuevaLista = s.cartItems.mapNotNull { item ->
+            val nuevaLista = s.cartItems.map { item ->
                 if (item.producto.id != productoId) {
                     item
                 } else {
-                    val nextQty = item.cantidad + delta
-                    when {
-                        nextQty <= 0 -> null
-                        nextQty > item.producto.stock -> item
-                        else -> item.copy(cantidad = nextQty)
-                    }
+                    val maxStock = item.producto.stock.coerceAtLeast(1)
+                    val nextQty = (item.cantidad + delta).coerceIn(1, maxStock)
+                    item.copy(cantidad = nextQty)
                 }
             }
             s.copy(cartItems = nuevaLista)
         }
     }
 
-    fun eliminarDeCarrito(productoId: String) {
+    fun eliminarDeCarrito(productoId: String): CartItemLocal? {
+        var eliminado: CartItemLocal? = null
         _state.update { s ->
+            eliminado = s.cartItems.firstOrNull { it.producto.id == productoId }
             s.copy(cartItems = s.cartItems.filterNot { it.producto.id == productoId })
+        }
+        return eliminado
+    }
+
+    fun restaurarEnCarrito(item: CartItemLocal) {
+        _state.update { s ->
+            val yaExiste = s.cartItems.any { it.producto.id == item.producto.id }
+            if (yaExiste) s else s.copy(cartItems = s.cartItems + item)
         }
     }
 

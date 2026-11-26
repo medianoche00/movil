@@ -39,6 +39,7 @@ data class BiometricUiState(
     val regFotoFacialUri: Uri? = null,
     val regFotoFacialBytes: ByteArray? = null,
     val regVectorFacial: String = "",
+    val regAceptoLegal: Boolean = false,
     val esModoEdicion: Boolean = false,
     val buscandoUsuarioDni: Boolean = false,
     val regDniError: String? = null,

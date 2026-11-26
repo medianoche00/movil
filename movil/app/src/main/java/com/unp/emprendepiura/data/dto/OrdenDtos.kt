@@ -31,8 +31,18 @@ data class OrdenDto(
     val estado: String = "PENDIENTE",
     @SerialName("notas_comprador")
     val notasComprador: String = "",
+    @SerialName("motivo_cierre")
+    val motivoCierre: String? = null,
+    @SerialName("resuelto_por")
+    val resueltoPor: String? = null,
     @SerialName("creado_en")
-    val creadoEn: String = ""
+    val creadoEn: String = "",
+    @SerialName("actualizado_en")
+    val actualizadoEn: String? = null,
+    @SerialName("entregado_en")
+    val entregadoEn: String? = null,
+    @SerialName("cancelado_en")
+    val canceladoEn: String? = null
 )
 
 @Serializable
@@ -77,7 +87,12 @@ fun OrdenDto.toDomain(
     total = total,
     estado = EstadoOrden.fromRaw(estado),
     notasComprador = notasComprador,
+    motivoCierre = motivoCierre.orEmpty(),
+    resueltoPor = resueltoPor.orEmpty(),
     creadoEn = creadoEn,
+    actualizadoEn = actualizadoEn.orEmpty(),
+    entregadoEn = entregadoEn.orEmpty(),
+    canceladoEn = canceladoEn.orEmpty(),
     nombreTienda = nombreTienda,
     nombreComprador = nombreComprador,
     items = items

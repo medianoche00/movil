@@ -424,18 +424,31 @@ class OrdersViewModel(
         ordenId: String,
         nuevoEstado: EstadoOrden,
         compradorIdRefresh: String? = null,
-        emprendimientoIdRefresh: String? = null
+        emprendimientoIdRefresh: String? = null,
+        motivo: String = "",
+        resueltoPor: String = ""
     ) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, exito = null) }
             try {
                 registrarEventoNotificado("${ordenId}_${nuevoEstado.name}")
                 withContext(Dispatchers.IO) {
-                    orderRepo.actualizarEstadoOrden(ordenId, nuevoEstado)
+                    orderRepo.actualizarEstadoOrden(
+                        ordenId = ordenId,
+                        nuevoEstado = nuevoEstado,
+                        motivo = motivo,
+                        resueltoPor = resueltoPor
+                    )
                 }
                 if (!compradorIdRefresh.isNullOrBlank()) cargarMisOrdenes(compradorIdRefresh, silencioso = true)
                 if (!emprendimientoIdRefresh.isNullOrBlank()) cargarOrdenesRecibidas(emprendimientoIdRefresh, silencioso = true)
-                _state.update { it.copy(loading = false, error = null, exito = "Estado actualizado a ${nuevoEstado.etiqueta}.") }
+                val mensajeExito = when (nuevoEstado) {
+                    EstadoOrden.CONFIRMADO -> "Pedido confirmado. El PIN dinámico se activará al marcar En Camino."
+                    EstadoOrden.EN_CAMINO -> "Pedido marcado En Camino. Se activó el PIN dinámico para el comprador."
+                    EstadoOrden.CANCELADO -> "Pedido cancelado. El stock fue restaurado automáticamente."
+                    else -> "Estado actualizado a ${nuevoEstado.etiqueta}."
+                }
+                _state.update { it.copy(loading = false, error = null, exito = mensajeExito) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = "No se pudo actualizar el pedido: ${e.message}", exito = null) }
             }
@@ -469,7 +482,11 @@ class OrdersViewModel(
             try {
                 registrarEventoNotificado("${orden.id}_${EstadoOrden.ENTREGADO.name}")
                 withContext(Dispatchers.IO) {
-                    orderRepo.actualizarEstadoOrden(orden.id, EstadoOrden.ENTREGADO)
+                    orderRepo.actualizarEstadoOrden(
+                        ordenId = orden.id,
+                        nuevoEstado = EstadoOrden.ENTREGADO,
+                        resueltoPor = "Validado con PIN dinámico de 6 dígitos"
+                    )
                 }
                 if (!compradorIdRefresh.isNullOrBlank()) cargarMisOrdenes(compradorIdRefresh, silencioso = true)
                 if (!emprendimientoIdRefresh.isNullOrBlank()) cargarOrdenesRecibidas(emprendimientoIdRefresh, silencioso = true)
@@ -477,7 +494,7 @@ class OrdersViewModel(
                     it.copy(
                         loading = false,
                         error = null,
-                        exito = "Entrega verificada exitosamente con código PIN. Pedido completado."
+                        exito = "Entrega verificada con código PIN. Pedido archivado en Historial."
                     )
                 }
                 onExito()
@@ -500,14 +517,18 @@ class OrdersViewModel(
             try {
                 registrarEventoNotificado("${orden.id}_${EstadoOrden.ENTREGADO.name}")
                 withContext(Dispatchers.IO) {
-                    orderRepo.actualizarEstadoOrden(orden.id, EstadoOrden.ENTREGADO)
+                    orderRepo.actualizarEstadoOrden(
+                        ordenId = orden.id,
+                        nuevoEstado = EstadoOrden.ENTREGADO,
+                        resueltoPor = "Entrega confirmada por el comprador"
+                    )
                 }
                 cargarMisOrdenes(compradorId, silencioso = true)
                 _state.update {
                     it.copy(
                         loading = false,
                         error = null,
-                        exito = "Confirmaste la recepción de tu pedido. Gracias por apoyar a los emprendedores UNP."
+                        exito = "Confirmaste la recepción de tu pedido. Guardado en tu Historial."
                     )
                 }
                 onExito()

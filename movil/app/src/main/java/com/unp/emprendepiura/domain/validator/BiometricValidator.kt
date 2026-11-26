@@ -22,9 +22,8 @@ object BiometricValidator {
         telefono: String,
         correo: String,
         contrasena: String,
-        huellaToken: String,
-        rostroListo: Boolean,
-        esModoEdicion: Boolean
+        esModoEdicion: Boolean,
+        aceptoLegal: Boolean = true
     ): String? {
         validarDni(dni)?.let { return it }
         if (nombre.isBlank()) {
@@ -44,11 +43,8 @@ object BiometricValidator {
         if (esModoEdicion && contrasena.isNotEmpty() && contrasena.trim().length < 4) {
             return "Si deseas cambiar la contraseña, debe tener al menos 4 caracteres."
         }
-        if (huellaToken.isBlank()) {
-            return "Vincula tu huella dactilar antes de guardar."
-        }
-        if (!rostroListo) {
-            return "Captura y verifica tu rostro antes de guardar."
+        if (!esModoEdicion && !aceptoLegal) {
+            return "Acepta los Términos de uso y la Política de privacidad para crear tu cuenta."
         }
         return null
     }

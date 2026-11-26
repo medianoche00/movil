@@ -1,13 +1,50 @@
 -- ============================================================================
--- Script 01: Esquema Completo - EmprendePiura (Marketplace Local Piura / UNP)
--- Incluye campos biometricos en usuarios (dni, huella, imagen_facial, vector_facial)
--- Nota: Si ya ejecutaste la version anterior de 01_schema, ejecuta 01b_alter_usuarios_biometria.sql
+-- EMPRENDEPIURA - SCRIPT 01 (UNIFICADO): ESQUEMA BASE COMPLETO EN SUPABASE
+-- ============================================================================
+-- Ejecutar primero en Supabase -> SQL Editor.
+-- Este script reemplaza todos los scripts incrementales anteriores (01b, 03, 04 y 05).
+--
+-- Incluye:
+--   0. Limpieza total de tablas y funciones previas para iniciar en limpio.
+--   1. Usuarios (DNI unico, clave SHA-256, rol COMPRADOR / EMPRENDEDOR / ADMIN,
+--      huella y rostro opcionales, estado activo).
+--   2. Emprendimientos con trigger automatico de sincronizacion de rol.
+--   3. Categorias y Productos con indices de busqueda.
+--   4. Ordenes y Orden_Items con timestamps de entrega/cierre y campos de cierre.
+--   5. Chat Realtime (conversaciones, mensajes, bloqueo bidireccional y triggers).
+--   6. RPCs transaccionales:
+--        - crear_orden_con_stock (valida bloqueo, descuenta stock atomicamente).
+--        - actualizar_estado_orden (restaura stock al cancelar y sella entrega/cierre).
+--   7. REPLICA IDENTITY FULL + publicacion supabase_realtime en todas las tablas vivas.
+--   8. Row Level Security (RLS) y politicas de acceso.
+--   9. Storage buckets publicos (productos, comprobantes, rostros y chat) + politicas.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- 1. USUARIOS (Acceso biometrico 1:1 + 3 roles: COMPRADOR, EMPRENDEDOR, ADMIN)
-CREATE TABLE IF NOT EXISTS public.usuarios (
+-- ----------------------------------------------------------------------------
+-- 0. LIMPIEZA TOTAL PARA REINICIAR BASE DE DATOS EN LIMPIO
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS public.mensajes        CASCADE;
+DROP TABLE IF EXISTS public.conversaciones  CASCADE;
+DROP TABLE IF EXISTS public.orden_items     CASCADE;
+DROP TABLE IF EXISTS public.ordenes         CASCADE;
+DROP TABLE IF EXISTS public.productos       CASCADE;
+DROP TABLE IF EXISTS public.categorias      CASCADE;
+DROP TABLE IF EXISTS public.emprendimientos CASCADE;
+DROP TABLE IF EXISTS public.usuarios        CASCADE;
+
+DROP FUNCTION IF EXISTS public.crear_orden_con_stock(UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB);
+DROP FUNCTION IF EXISTS public.actualizar_estado_orden(UUID, TEXT);
+DROP FUNCTION IF EXISTS public.actualizar_estado_orden(UUID, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.sync_rol_al_aprobar_emprendimiento();
+DROP FUNCTION IF EXISTS public.validar_bloqueo_antes_de_mensaje();
+DROP FUNCTION IF EXISTS public.actualizar_cabecera_conversacion();
+
+-- ----------------------------------------------------------------------------
+-- 1. USUARIOS (Huella y rostro opcionales; 3 roles: COMPRADOR, EMPRENDEDOR, ADMIN)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.usuarios (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     dni             TEXT NOT NULL UNIQUE,
     nombre          TEXT NOT NULL,
@@ -25,8 +62,13 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     creado_en       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. EMPRENDIMIENTOS (Activacion aprobada por el Administrador)
-CREATE TABLE IF NOT EXISTS public.emprendimientos (
+CREATE UNIQUE INDEX idx_usuarios_dni_unique ON public.usuarios(dni);
+CREATE INDEX idx_usuarios_rol ON public.usuarios(rol);
+
+-- ----------------------------------------------------------------------------
+-- 2. EMPRENDIMIENTOS (Solicitud y aprobacion gestionada por el Administrador)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.emprendimientos (
     id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     usuario_id                UUID NOT NULL UNIQUE REFERENCES public.usuarios(id) ON DELETE CASCADE,
     nombre_tienda             TEXT NOT NULL,
@@ -45,6 +87,8 @@ CREATE TABLE IF NOT EXISTS public.emprendimientos (
     actualizado_en            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX idx_emprendimientos_estado ON public.emprendimientos(estado);
+
 CREATE OR REPLACE FUNCTION public.sync_rol_al_aprobar_emprendimiento()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -52,24 +96,29 @@ AS $$
 BEGIN
     NEW.actualizado_en := NOW();
     IF NEW.estado = 'APROBADO' THEN
-        UPDATE public.usuarios SET rol = 'EMPRENDEDOR'
-        WHERE id = NEW.usuario_id AND rol <> 'ADMIN';
+        UPDATE public.usuarios
+        SET rol = 'EMPRENDEDOR'
+        WHERE id = NEW.usuario_id
+          AND rol <> 'ADMIN';
     ELSIF NEW.estado = 'SUSPENDIDO' THEN
-        UPDATE public.usuarios SET rol = 'COMPRADOR'
-        WHERE id = NEW.usuario_id AND rol = 'EMPRENDEDOR';
+        UPDATE public.usuarios
+        SET rol = 'COMPRADOR'
+        WHERE id = NEW.usuario_id
+          AND rol = 'EMPRENDEDOR';
     END IF;
     RETURN NEW;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_sync_rol_emprendimiento ON public.emprendimientos;
 CREATE TRIGGER trg_sync_rol_emprendimiento
 BEFORE INSERT OR UPDATE OF estado ON public.emprendimientos
 FOR EACH ROW
 EXECUTE FUNCTION public.sync_rol_al_aprobar_emprendimiento();
 
+-- ----------------------------------------------------------------------------
 -- 3. CATEGORIAS
-CREATE TABLE IF NOT EXISTS public.categorias (
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.categorias (
     id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nombre    TEXT NOT NULL UNIQUE,
     icono     TEXT NOT NULL DEFAULT 'category',
@@ -77,8 +126,10 @@ CREATE TABLE IF NOT EXISTS public.categorias (
     activa    BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+-- ----------------------------------------------------------------------------
 -- 4. PRODUCTOS
-CREATE TABLE IF NOT EXISTS public.productos (
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.productos (
     id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     emprendimiento_id UUID NOT NULL REFERENCES public.emprendimientos(id) ON DELETE CASCADE,
     categoria_id      UUID NOT NULL REFERENCES public.categorias(id) ON DELETE RESTRICT,
@@ -94,12 +145,14 @@ CREATE TABLE IF NOT EXISTS public.productos (
     creado_en         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_productos_emprendimiento ON public.productos(emprendimiento_id);
-CREATE INDEX IF NOT EXISTS idx_productos_categoria ON public.productos(categoria_id);
-CREATE INDEX IF NOT EXISTS idx_productos_zona ON public.productos(zona_piura);
+CREATE INDEX idx_productos_emprendimiento ON public.productos(emprendimiento_id);
+CREATE INDEX idx_productos_categoria      ON public.productos(categoria_id);
+CREATE INDEX idx_productos_zona           ON public.productos(zona_piura);
 
--- 5. ORDENES Y DETALLE
-CREATE TABLE IF NOT EXISTS public.ordenes (
+-- ----------------------------------------------------------------------------
+-- 5. ORDENES Y DETALLE (Con fechas exactas de creacion, entrega y cierre)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.ordenes (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     codigo_orden       TEXT NOT NULL UNIQUE,
     comprador_id       UUID NOT NULL REFERENCES public.usuarios(id) ON DELETE RESTRICT,
@@ -113,11 +166,15 @@ CREATE TABLE IF NOT EXISTS public.ordenes (
     estado             TEXT NOT NULL DEFAULT 'PENDIENTE'
                            CHECK (estado IN ('PENDIENTE', 'CONFIRMADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO')),
     notas_comprador    TEXT NOT NULL DEFAULT '',
+    motivo_cierre      TEXT NOT NULL DEFAULT '',
+    resuelto_por       TEXT NOT NULL DEFAULT '',
     creado_en          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    actualizado_en     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    actualizado_en     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    entregado_en       TIMESTAMPTZ,
+    cancelado_en       TIMESTAMPTZ
 );
 
-CREATE TABLE IF NOT EXISTS public.orden_items (
+CREATE TABLE public.orden_items (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     orden_id         UUID NOT NULL REFERENCES public.ordenes(id) ON DELETE CASCADE,
     producto_id      UUID NOT NULL REFERENCES public.productos(id) ON DELETE RESTRICT,
@@ -127,11 +184,14 @@ CREATE TABLE IF NOT EXISTS public.orden_items (
     subtotal         NUMERIC(10, 2) NOT NULL CHECK (subtotal >= 0)
 );
 
-CREATE INDEX IF NOT EXISTS idx_ordenes_comprador ON public.ordenes(comprador_id, creado_en DESC);
-CREATE INDEX IF NOT EXISTS idx_ordenes_emprendimiento ON public.ordenes(emprendimiento_id, creado_en DESC);
+CREATE INDEX idx_ordenes_comprador      ON public.ordenes(comprador_id, creado_en DESC);
+CREATE INDEX idx_ordenes_emprendimiento ON public.ordenes(emprendimiento_id, creado_en DESC);
+CREATE INDEX idx_ordenes_estado         ON public.ordenes(estado);
 
--- 6. CHAT REALTIME
-CREATE TABLE IF NOT EXISTS public.conversaciones (
+-- ----------------------------------------------------------------------------
+-- 6. CHAT EN TIEMPO REAL Y BLOQUEO PERSISTENTE
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.conversaciones (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     comprador_id       UUID NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
     emprendimiento_id  UUID NOT NULL REFERENCES public.emprendimientos(id) ON DELETE CASCADE,
@@ -144,7 +204,7 @@ CREATE TABLE IF NOT EXISTS public.conversaciones (
     UNIQUE (comprador_id, emprendimiento_id)
 );
 
-CREATE TABLE IF NOT EXISTS public.mensajes (
+CREATE TABLE public.mensajes (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     conversacion_id  UUID NOT NULL REFERENCES public.conversaciones(id) ON DELETE CASCADE,
     remitente_id     UUID NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
@@ -153,13 +213,7 @@ CREATE TABLE IF NOT EXISTS public.mensajes (
     creado_en        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_mensajes_conv_fecha ON public.mensajes(conversacion_id, creado_en ASC);
-
-ALTER TABLE public.conversaciones  REPLICA IDENTITY FULL;
-ALTER TABLE public.mensajes        REPLICA IDENTITY FULL;
-ALTER TABLE public.ordenes         REPLICA IDENTITY FULL;
-ALTER TABLE public.productos       REPLICA IDENTITY FULL;
-ALTER TABLE public.emprendimientos REPLICA IDENTITY FULL;
+CREATE INDEX idx_mensajes_conv_fecha ON public.mensajes(conversacion_id, creado_en ASC);
 
 CREATE OR REPLACE FUNCTION public.validar_bloqueo_antes_de_mensaje()
 RETURNS TRIGGER
@@ -181,7 +235,6 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_validar_bloqueo_mensaje ON public.mensajes;
 CREATE TRIGGER trg_validar_bloqueo_mensaje
 BEFORE INSERT ON public.mensajes
 FOR EACH ROW
@@ -200,13 +253,14 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_actualizar_conversacion ON public.mensajes;
 CREATE TRIGGER trg_actualizar_conversacion
 AFTER INSERT ON public.mensajes
 FOR EACH ROW
 EXECUTE FUNCTION public.actualizar_cabecera_conversacion();
 
--- 7. RPC TRANSACCIONAL DE ORDENES Y STOCK
+-- ----------------------------------------------------------------------------
+-- 7. FUNCIONES RPC TRANSACCIONALES DE ORDENES Y STOCK
+-- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.crear_orden_con_stock(
     p_comprador_id      UUID,
     p_emprendimiento_id UUID,
@@ -234,6 +288,7 @@ BEGIN
         RAISE EXCEPTION 'El pedido debe contener al menos un producto.';
     END IF;
 
+    -- Impedir pedidos si existe un bloqueo activo en cualquier direccion
     IF EXISTS (
         SELECT 1
         FROM public.conversaciones
@@ -299,9 +354,12 @@ BEGIN
 END;
 $$;
 
+-- Compatible con llamadas de 2 parametros (app actual) y con 4 parametros (motivo + resuelto_por)
 CREATE OR REPLACE FUNCTION public.actualizar_estado_orden(
     p_orden_id     UUID,
-    p_nuevo_estado TEXT
+    p_nuevo_estado TEXT,
+    p_motivo       TEXT DEFAULT '',
+    p_resuelto_por TEXT DEFAULT ''
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -310,9 +368,19 @@ DECLARE
     v_estado_actual TEXT;
     v_it            RECORD;
 BEGIN
-    SELECT estado INTO v_estado_actual FROM public.ordenes WHERE id = p_orden_id FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Orden no encontrada.'; END IF;
-    IF v_estado_actual = p_nuevo_estado THEN RETURN; END IF;
+    SELECT estado INTO v_estado_actual
+    FROM public.ordenes
+    WHERE id = p_orden_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Orden no encontrada.';
+    END IF;
+
+    IF v_estado_actual = p_nuevo_estado THEN
+        RETURN;
+    END IF;
+
     IF v_estado_actual IN ('ENTREGADO', 'CANCELADO') THEN
         RAISE EXCEPTION 'No se puede modificar una orden en estado %.', v_estado_actual;
     END IF;
@@ -320,22 +388,45 @@ BEGIN
     IF p_nuevo_estado = 'CANCELADO' THEN
         FOR v_it IN SELECT producto_id, cantidad FROM public.orden_items WHERE orden_id = p_orden_id
         LOOP
-            UPDATE public.productos SET stock = stock + v_it.cantidad WHERE id = v_it.producto_id;
+            UPDATE public.productos
+            SET stock = stock + v_it.cantidad
+            WHERE id = v_it.producto_id;
         END LOOP;
     END IF;
 
-    UPDATE public.ordenes SET estado = p_nuevo_estado, actualizado_en = NOW() WHERE id = p_orden_id;
+    UPDATE public.ordenes
+    SET estado         = p_nuevo_estado,
+        actualizado_en = NOW(),
+        entregado_en   = CASE WHEN p_nuevo_estado = 'ENTREGADO' THEN NOW() ELSE entregado_en END,
+        cancelado_en   = CASE WHEN p_nuevo_estado = 'CANCELADO' THEN NOW() ELSE cancelado_en END,
+        motivo_cierre  = CASE WHEN COALESCE(TRIM(p_motivo), '') <> '' THEN TRIM(p_motivo) ELSE motivo_cierre END,
+        resuelto_por   = CASE WHEN COALESCE(TRIM(p_resuelto_por), '') <> '' THEN TRIM(p_resuelto_por) ELSE resuelto_por END
+    WHERE id = p_orden_id;
 END;
 $$;
 
--- 8. REALTIME
-DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mensajes; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.conversaciones; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.ordenes; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.productos; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.emprendimientos; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- ----------------------------------------------------------------------------
+-- 8. REALTIME EN TODAS LAS TABLAS VIVAS (REPLICA IDENTITY FULL)
+-- ----------------------------------------------------------------------------
+ALTER TABLE public.usuarios        REPLICA IDENTITY FULL;
+ALTER TABLE public.emprendimientos REPLICA IDENTITY FULL;
+ALTER TABLE public.categorias      REPLICA IDENTITY FULL;
+ALTER TABLE public.productos       REPLICA IDENTITY FULL;
+ALTER TABLE public.ordenes         REPLICA IDENTITY FULL;
+ALTER TABLE public.conversaciones  REPLICA IDENTITY FULL;
+ALTER TABLE public.mensajes        REPLICA IDENTITY FULL;
 
--- 9. RLS
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.usuarios;        EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.emprendimientos; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.categorias;      EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.productos;       EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.ordenes;         EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.conversaciones;  EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mensajes;        EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ----------------------------------------------------------------------------
+-- 9. ROW LEVEL SECURITY (RLS)
+-- ----------------------------------------------------------------------------
 ALTER TABLE public.usuarios         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.emprendimientos  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categorias       ENABLE ROW LEVEL SECURITY;
@@ -357,14 +448,20 @@ BEGIN
     END LOOP;
 END $$;
 
--- 10. STORAGE BUCKETS
+-- ----------------------------------------------------------------------------
+-- 10. STORAGE BUCKETS Y POLITICAS (PRODUCTOS, COMPROBANTES, ROSTROS Y CHAT)
+-- ----------------------------------------------------------------------------
 INSERT INTO storage.buckets (id, name, public)
 VALUES
-    ('marketplace-productos', 'marketplace-productos', TRUE),
+    ('marketplace-productos',    'marketplace-productos',    TRUE),
     ('marketplace-comprobantes', 'marketplace-comprobantes', TRUE),
-    ('marketplace-rostros', 'marketplace-rostros', TRUE),
-    ('marketplace-chat', 'marketplace-chat', TRUE)
-ON CONFLICT (id) DO NOTHING;
+    ('marketplace-rostros',      'marketplace-rostros',      TRUE),
+    ('marketplace-chat',         'marketplace-chat',         TRUE)
+ON CONFLICT (id) DO UPDATE SET public = TRUE;
+
+DROP POLICY IF EXISTS "Public Read Chat Media"  ON storage.objects;
+DROP POLICY IF EXISTS "App Upload Chat Media"   ON storage.objects;
+DROP POLICY IF EXISTS "App Update Chat Media"   ON storage.objects;
 
 DROP POLICY IF EXISTS "Public Read Marketplace" ON storage.objects;
 CREATE POLICY "Public Read Marketplace"
@@ -379,4 +476,9 @@ WITH CHECK (bucket_id IN ('marketplace-productos', 'marketplace-comprobantes', '
 DROP POLICY IF EXISTS "App Update Marketplace" ON storage.objects;
 CREATE POLICY "App Update Marketplace"
 ON storage.objects FOR UPDATE
+USING (bucket_id IN ('marketplace-productos', 'marketplace-comprobantes', 'marketplace-rostros', 'marketplace-chat'));
+
+DROP POLICY IF EXISTS "App Delete Marketplace" ON storage.objects;
+CREATE POLICY "App Delete Marketplace"
+ON storage.objects FOR DELETE
 USING (bucket_id IN ('marketplace-productos', 'marketplace-comprobantes', 'marketplace-rostros', 'marketplace-chat'));

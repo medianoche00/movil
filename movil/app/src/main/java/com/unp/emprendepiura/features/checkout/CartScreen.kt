@@ -48,7 +48,8 @@ fun CartScreen(
     tiendas: Map<String, Emprendimiento>,
     procesandoCheckout: Boolean,
     onChangeQty: (String, Int) -> Unit,
-    onRemoveItem: (String) -> Unit,
+    onRemoveItem: (String) -> CartItemLocal?,
+    onRestaurarItem: (CartItemLocal) -> Unit = {},
     onConfirmarCheckout: (
         emprendimientoId: String,
         tipoEntrega: TipoEntrega,
@@ -63,8 +64,17 @@ fun CartScreen(
     modifier: Modifier = Modifier
 ) {
     var tiendaParaCheckoutId by remember { mutableStateOf<String?>(null) }
+    var ultimoEliminado by remember { mutableStateOf<CartItemLocal?>(null) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    LaunchedEffect(ultimoEliminado) {
+        if (ultimoEliminado != null) {
+            kotlinx.coroutines.delay(4000)
+            ultimoEliminado = null
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
                 Column {
@@ -153,26 +163,78 @@ fun CartScreen(
                                         )
                                     }
 
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { onChangeQty(item.producto.id, -1) },
-                                            modifier = Modifier.size(30.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val enMinimo = item.cantidad <= 1
+                                        val enMaximo = item.cantidad >= item.producto.stock
+
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                                         ) {
-                                            Icon(Icons.Default.Remove, contentDescription = "Quitar uno", modifier = Modifier.size(16.dp))
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(
+                                                    onClick = { onChangeQty(item.producto.id, -1) },
+                                                    enabled = !enMinimo,
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Remove,
+                                                        contentDescription = "Disminuir cantidad",
+                                                        tint = if (enMinimo) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "${item.cantidad}",
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 13.5.sp,
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                                IconButton(
+                                                    onClick = { onChangeQty(item.producto.id, 1) },
+                                                    enabled = !enMaximo,
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Add,
+                                                        contentDescription = "Agregar uno",
+                                                        tint = if (enMaximo) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
                                         }
-                                        Text("${item.cantidad}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        IconButton(
-                                            onClick = { onChangeQty(item.producto.id, 1) },
-                                            enabled = item.cantidad < item.producto.stock,
-                                            modifier = Modifier.size(30.dp)
+
+                                        Surface(
+                                            onClick = {
+                                                val quitado = onRemoveItem(item.producto.id)
+                                                if (quitado != null) ultimoEliminado = quitado
+                                            },
+                                            shape = RoundedCornerShape(11.dp),
+                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.28f)),
+                                            modifier = Modifier.size(34.dp)
                                         ) {
-                                            Icon(Icons.Default.Add, contentDescription = "Agregar uno", modifier = Modifier.size(16.dp))
-                                        }
-                                        IconButton(
-                                            onClick = { onRemoveItem(item.producto.id) },
-                                            modifier = Modifier.size(30.dp)
-                                        ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Eliminar del carrito",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -185,6 +247,56 @@ fun CartScreen(
                             ) {
                                 Text("Confirmar pedido a esta tienda", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                             }
+                        }
+                    }
+                }
+            }
+        }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = ultimoEliminado != null,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            ultimoEliminado?.let { quitado ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Quitado: ${quitado.producto.titulo}",
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                onRestaurarItem(quitado)
+                                ultimoEliminado = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = "Deshacer",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.5.sp,
+                                color = Color(0xFF60A5FA)
+                            )
                         }
                     }
                 }
