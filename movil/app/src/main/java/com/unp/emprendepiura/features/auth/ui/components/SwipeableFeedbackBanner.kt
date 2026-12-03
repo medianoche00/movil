@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -30,23 +32,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.unp.emprendepiura.core.network.NetworkErrorMapper
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private enum class BannerTipo {
+    SIN_CONEXION,
+    ERROR,
+    EXITO
+}
+
 private data class BannerSnapshot(
-    val esError: Boolean,
+    val tipo: BannerTipo,
+    val titulo: String,
     val mensaje: String
 )
 
 /*
  * Archivo: SwipeableFeedbackBanner.kt
- * Proposito: Banner deslizable de avisos de error y exito. Congela el ultimo estado visible
- *            durante la animacion de salida para evitar cambios de color rojo -> verde al cerrar.
+ * Proposito: Banner flotante deslizable estilo Apple para avisos de conexion, error y exito.
+ *            Sanitiza automaticamente mensajes tecnicos y congela el ultimo estado al salir.
  */
 @Composable
 fun SwipeableFeedbackBanner(
@@ -57,8 +68,20 @@ fun SwipeableFeedbackBanner(
 ) {
     val activeSnapshot = remember(errorMessage, successMessage) {
         when {
-            !errorMessage.isNullOrBlank() -> BannerSnapshot(esError = true, mensaje = errorMessage)
-            !successMessage.isNullOrBlank() -> BannerSnapshot(esError = false, mensaje = successMessage)
+            !errorMessage.isNullOrBlank() -> {
+                val limpio = NetworkErrorMapper.sanitizarMensajeParaUsuario(errorMessage)
+                val esRed = NetworkErrorMapper.esMensajeDeConexion(limpio)
+                BannerSnapshot(
+                    tipo = if (esRed) BannerTipo.SIN_CONEXION else BannerTipo.ERROR,
+                    titulo = if (esRed) "Sin conexión" else "Algo salió mal",
+                    mensaje = limpio
+                )
+            }
+            !successMessage.isNullOrBlank() -> BannerSnapshot(
+                tipo = BannerTipo.EXITO,
+                titulo = "Listo",
+                mensaje = successMessage.trim()
+            )
             else -> null
         }
     }
@@ -84,7 +107,7 @@ fun SwipeableFeedbackBanner(
 
     LaunchedEffect(activeSnapshot) {
         if (activeSnapshot != null) {
-            delay(4500)
+            delay(4200)
             onClearMessages()
         }
     }
@@ -98,7 +121,7 @@ fun SwipeableFeedbackBanner(
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .zIndex(100f),
+            .zIndex(120f),
         enter = slideInVertically(
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioLowBouncy,
@@ -108,9 +131,29 @@ fun SwipeableFeedbackBanner(
         exit = slideOutVertically(animationSpec = tween(220)) { -it } + fadeOut(tween(200))
     ) {
         val snap = ultimoSnapshot ?: return@AnimatedVisibility
+        val containerColor = when (snap.tipo) {
+            BannerTipo.SIN_CONEXION -> Color(0xFF1E293B)
+            BannerTipo.ERROR -> Color(0xFFDC2626)
+            BannerTipo.EXITO -> Color(0xFF15803D)
+        }
+        val iconBadgeBg = when (snap.tipo) {
+            BannerTipo.SIN_CONEXION -> Color(0xFFF59E0B).copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.18f)
+        }
+        val iconTint = when (snap.tipo) {
+            BannerTipo.SIN_CONEXION -> Color(0xFFFBBF24)
+            else -> Color.White
+        }
+        val iconVector = when (snap.tipo) {
+            BannerTipo.SIN_CONEXION -> Icons.Default.WifiOff
+            BannerTipo.ERROR -> Icons.Default.ErrorOutline
+            BannerTipo.EXITO -> Icons.Default.CheckCircle
+        }
+
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = if (snap.esError) Color(0xFFD32F2F) else Color(0xFF2E7D32),
+            shape = RoundedCornerShape(20.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             shadowElevation = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -141,20 +184,20 @@ fun SwipeableFeedbackBanner(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.2f)),
+                        .background(iconBadgeBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (snap.esError) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
+                        imageVector = iconVector,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = iconTint,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -163,17 +206,21 @@ fun SwipeableFeedbackBanner(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (snap.esError) "Aviso del Sistema" else "Operación Exitosa",
+                        text = snap.titulo,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = snap.mensaje,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                        color = Color.White.copy(alpha = 0.95f)
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.5.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        color = Color.White.copy(alpha = 0.92f)
                     )
                 }
 
@@ -184,13 +231,13 @@ fun SwipeableFeedbackBanner(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.2f))
+                        .background(Color.White.copy(alpha = 0.16f))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar notificación",
                         tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }

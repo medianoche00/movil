@@ -797,9 +797,7 @@ fun ChatRoomScreen(
                 .background(palette.canvasBackground)
         ) {
             if (loading && mensajes.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = palette.accentPrimary)
-                }
+                com.unp.emprendepiura.core.ui.ChatRoomSkeleton()
             } else {
                 LazyColumn(
                     state = listState,

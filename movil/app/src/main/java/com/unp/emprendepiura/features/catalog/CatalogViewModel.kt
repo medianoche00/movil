@@ -2,6 +2,7 @@ package com.unp.emprendepiura.features.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.unp.emprendepiura.core.network.NetworkErrorMapper
 import com.unp.emprendepiura.data.repository.CatalogRepository
 import com.unp.emprendepiura.domain.model.CartItemLocal
 import com.unp.emprendepiura.domain.model.Categoria
@@ -123,8 +124,12 @@ class CatalogViewModel(
                 }
             } catch (e: Exception) {
                 if (!silencioso) {
+                    val mensajeAmigable = NetworkErrorMapper.traducir(
+                        e,
+                        "No pudimos cargar el catálogo en este momento. Intenta nuevamente."
+                    )
                     _state.update {
-                        it.copy(loading = false, error = "No se pudo cargar el catálogo: ${e.message}")
+                        it.copy(loading = false, error = mensajeAmigable)
                     }
                 }
             }

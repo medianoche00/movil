@@ -21,12 +21,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.unp.emprendepiura.core.network.rememberIsOnline
 import com.unp.emprendepiura.core.theme.applePopEnter
 import com.unp.emprendepiura.core.theme.applePopExit
 import com.unp.emprendepiura.core.theme.applePushEnter
 import com.unp.emprendepiura.core.theme.applePushExit
 import com.unp.emprendepiura.core.theme.applePushSpring
+import com.unp.emprendepiura.core.ui.OfflineStatusBanner
 import com.unp.emprendepiura.features.auth.ui.BiometricAuthScreen
 import com.unp.emprendepiura.features.auth.ui.BiometricViewModel
 import com.unp.emprendepiura.features.auth.ui.components.FingerprintAuthModal
@@ -203,6 +206,16 @@ fun AppNav(
             onFinalizarConExito = { biometricVm.finalizarEscaneoFacialExitoso(context) },
             onCancelar = biometricVm::cerrarEscanerFacial
         )
+
+        val isOnlineAuth by rememberIsOnline()
+        val backStackEntry by nav.currentBackStackEntryAsState()
+        val enRutaAuth = backStackEntry?.destination?.route == ROUTE_AUTH
+        if (enRutaAuth && authState.errorMessage == null && authState.successMessage == null) {
+            OfflineStatusBanner(
+                isOnline = isOnlineAuth,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
 
         SwipeableFeedbackBanner(
             errorMessage = authState.errorMessage,

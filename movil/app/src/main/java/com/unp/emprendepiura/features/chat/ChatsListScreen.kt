@@ -173,9 +173,7 @@ fun ChatsListScreen(
         ) { modo ->
             when (modo) {
                 0 -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = palette.accentPrimary)
-                    }
+                    com.unp.emprendepiura.core.ui.ChatsListSkeleton()
                 }
 
                 1 -> {

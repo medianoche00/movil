@@ -174,7 +174,7 @@ SET nombre_tienda            = EXCLUDED.nombre_tienda,
 
 -- 4. CATALOGO INICIAL (9 PRODUCTOS ACTIVOS: 3 POR CADA EMPRENDIMIENTO)
 INSERT INTO public.productos (
-    id, emprendimiento_id, categoria_id, titulo, descripcion, precio, stock, zona_piura, estado, destacado
+    id, emprendimiento_id, categoria_id, titulo, descripcion, precio, stock, imagen_url, zona_piura, estado, destacado
 )
 VALUES
     -- Tienda 1: Dulces & Snacks UNP
@@ -184,7 +184,9 @@ VALUES
         '11111111-1111-1111-1111-111111111101',
         'Caja x6 Chocotejas de Algarrobina y Pecana',
         'Elaboración casera piurana. Entrega entre clases en la Explanada o Facultad de Ingeniería.',
-        15.00, 15, 'Campus UNP', 'ACTIVO', TRUE
+        15.00, 15,
+        'https://live.staticflickr.com/7344/9104043188_0fb018b7ab_b.jpg',
+        'Campus UNP', 'ACTIVO', TRUE
     ),
     (
         '44444444-4444-4444-4444-444444444402',
@@ -192,7 +194,9 @@ VALUES
         '11111111-1111-1111-1111-111111111101',
         'Chifles Piuranos Crocantes + Cancha (250g)',
         'Plátano bellaco frito al día con sal de Sechura. Bolsa sellada ideal para media tarde.',
-        8.50, 25, 'Campus UNP', 'ACTIVO', FALSE
+        8.50, 25,
+        'https://live.staticflickr.com/5218/5421745396_f40eb5d281.jpg',
+        'Campus UNP', 'ACTIVO', FALSE
     ),
     (
         '44444444-4444-4444-4444-444444444403',
@@ -200,7 +204,9 @@ VALUES
         '11111111-1111-1111-1111-111111111101',
         'Natilla Piurana Tradicional 500g',
         'Envase hermético de vidrio. Pedidos para recoger en Puerta Principal UNP o Castilla.',
-        18.00, 10, 'Castilla', 'ACTIVO', TRUE
+        18.00, 10,
+        'https://live.staticflickr.com/3069/2985397478_c80f527163_b.jpg',
+        'Castilla', 'ACTIVO', TRUE
     ),
 
     -- Tienda 2: Norte Artesanal Piura
@@ -210,7 +216,9 @@ VALUES
         '11111111-1111-1111-1111-111111111105',
         'Sombrero de Paja Toquilla Catacaos',
         'Tejido fino artesanal ideal para el sol piurano y salidas de campo universitarias.',
-        45.00, 8, 'Piura Centro', 'ACTIVO', TRUE
+        45.00, 8,
+        'https://live.staticflickr.com/3076/2808288019_5ee510b51d_b.jpg',
+        'Piura Centro', 'ACTIVO', TRUE
     ),
     (
         '44444444-4444-4444-4444-444444444405',
@@ -218,7 +226,9 @@ VALUES
         '11111111-1111-1111-1111-111111111103',
         'Polo Algodón Pima Piura (Unisex S-M-L)',
         'Algodón pima 100% fresco para clima cálido, con bordado discreto norteño.',
-        36.00, 14, 'Piura Centro', 'ACTIVO', FALSE
+        36.00, 14,
+        'https://live.staticflickr.com/3641/3474684226_296a8d320a.jpg',
+        'Piura Centro', 'ACTIVO', FALSE
     ),
     (
         '44444444-4444-4444-4444-444444444406',
@@ -226,7 +236,9 @@ VALUES
         '11111111-1111-1111-1111-111111111105',
         'Bolso Tejido Artesanal de Fibra Natural',
         'Hecho a mano por artesanos de Catacaos, resistente y liviano para cuadernos y uso diario.',
-        28.00, 10, 'Catacaos', 'ACTIVO', FALSE
+        28.00, 10,
+        'https://live.staticflickr.com/1741/40776081110_e606152404_b.jpg',
+        'Catacaos', 'ACTIVO', FALSE
     ),
 
     -- Tienda 3: Tech & Apuntes UNP
@@ -236,7 +248,9 @@ VALUES
         '11111111-1111-1111-1111-111111111102',
         'Kit Apuntes + Cuaderno Anillado Ingeniería',
         'Pack universitario con cuaderno cuadriculado A4 pasta dura, separadores y resaltadores pastel.',
-        22.00, 12, 'Campus UNP', 'ACTIVO', FALSE
+        22.00, 12,
+        'https://live.staticflickr.com/4099/4827013488_60953318d3_b.jpg',
+        'Campus UNP', 'ACTIVO', FALSE
     ),
     (
         '44444444-4444-4444-4444-444444444408',
@@ -244,7 +258,9 @@ VALUES
         '11111111-1111-1111-1111-111111111104',
         'Soporte Plegable de Aluminio para Laptop',
         'Base ergonómica regulable con funda de transporte, compatible con laptops de 13 a 17 pulgadas.',
-        34.00, 9, 'Castilla', 'ACTIVO', TRUE
+        34.00, 9,
+        'https://live.staticflickr.com/7245/7186476574_1c25deb36d_b.jpg',
+        'Castilla', 'ACTIVO', TRUE
     ),
     (
         '44444444-4444-4444-4444-444444444409',
@@ -252,6 +268,9 @@ VALUES
         '11111111-1111-1111-1111-111111111106',
         'Mantenimiento Preventivo + Pasta Térmica Laptop',
         'Limpieza interna completa, cambio de pasta térmica y optimización del sistema en el mismo día.',
-        40.00, 6, 'Castilla', 'ACTIVO', FALSE
+        40.00, 6,
+        'https://live.staticflickr.com/2525/3820393243_92ba7ef67e_b.jpg',
+        'Castilla', 'ACTIVO', FALSE
     )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE
+SET imagen_url = EXCLUDED.imagen_url;

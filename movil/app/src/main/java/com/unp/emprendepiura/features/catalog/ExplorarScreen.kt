@@ -28,13 +28,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.unp.emprendepiura.core.network.NetworkErrorMapper
 import com.unp.emprendepiura.core.theme.AppleNavigationEasing
 import com.unp.emprendepiura.core.theme.applePushSpring
 import com.unp.emprendepiura.core.theme.pressScale
 import com.unp.emprendepiura.core.theme.rememberPressInteraction
+import com.unp.emprendepiura.core.ui.CategoriasChipsSkeleton
 import com.unp.emprendepiura.core.ui.EmprendePiuraBrandBadge
 import com.unp.emprendepiura.core.ui.EmptyStateBox
+import com.unp.emprendepiura.core.ui.ExplorarCatalogSkeleton
 import com.unp.emprendepiura.core.ui.ProductThumbnail
+import com.unp.emprendepiura.core.ui.SinConexionEmptyState
 import com.unp.emprendepiura.core.util.PiuraConstants
 import com.unp.emprendepiura.domain.model.Producto
 
@@ -99,27 +103,31 @@ fun ExplorarScreen(
         Spacer(Modifier.height(8.dp))
 
         // Filtros por categoria
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = state.categoriaSeleccionadaId == null,
-                    onClick = { onSelectCategoria(null) },
-                    label = { Text("Todo", fontSize = 12.5.sp) },
-                    shape = RoundedCornerShape(50)
-                )
-            }
-            items(state.categorias, key = { it.id }) { cat ->
-                FilterChip(
-                    selected = state.categoriaSeleccionadaId == cat.id,
-                    onClick = {
-                        onSelectCategoria(if (state.categoriaSeleccionadaId == cat.id) null else cat.id)
-                    },
-                    label = { Text(cat.nombre, fontSize = 12.5.sp) },
-                    shape = RoundedCornerShape(50)
-                )
+        if (state.loading && state.categorias.isEmpty()) {
+            CategoriasChipsSkeleton(modifier = Modifier.padding(vertical = 4.dp))
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = state.categoriaSeleccionadaId == null,
+                        onClick = { onSelectCategoria(null) },
+                        label = { Text("Todo", fontSize = 12.5.sp) },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
+                items(state.categorias, key = { it.id }) { cat ->
+                    FilterChip(
+                        selected = state.categoriaSeleccionadaId == cat.id,
+                        onClick = {
+                            onSelectCategoria(if (state.categoriaSeleccionadaId == cat.id) null else cat.id)
+                        },
+                        label = { Text(cat.nombre, fontSize = 12.5.sp) },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
             }
         }
 
@@ -171,20 +179,30 @@ fun ExplorarScreen(
         ) { modo ->
             when (modo) {
                 0 -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                    ExplorarCatalogSkeleton()
                 }
 
                 1 -> {
+                    val mensajeLimpio = NetworkErrorMapper.sanitizarMensajeParaUsuario(
+                        state.error ?: NetworkErrorMapper.MENSAJE_SIN_INTERNET
+                    )
+                    val esRed = NetworkErrorMapper.esMensajeDeConexion(mensajeLimpio)
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyStateBox(
-                            icon = Icons.Default.Storefront,
-                            titulo = "Sin conexión al catálogo",
-                            subtitulo = state.error ?: "No pudimos cargar el catálogo.",
-                            accionTexto = "Reintentar",
-                            onAccionClick = onRefresh
-                        )
+                        if (esRed) {
+                            SinConexionEmptyState(
+                                titulo = "Sin conexión a internet",
+                                subtitulo = "Revisa tu Wi-Fi o activa tus datos móviles para explorar los productos de Piura y la UNP.",
+                                onReintentar = onRefresh
+                            )
+                        } else {
+                            EmptyStateBox(
+                                icon = Icons.Default.Storefront,
+                                titulo = "No pudimos cargar el catálogo",
+                                subtitulo = mensajeLimpio,
+                                accionTexto = "Reintentar",
+                                onAccionClick = onRefresh
+                            )
+                        }
                     }
                 }
 

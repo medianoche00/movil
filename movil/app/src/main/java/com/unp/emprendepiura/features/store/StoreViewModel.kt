@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.unp.emprendepiura.core.network.NetworkErrorMapper
 import com.unp.emprendepiura.core.util.UriBytesUtil
 import com.unp.emprendepiura.data.dto.EmprendimientoWriteDto
 import com.unp.emprendepiura.data.dto.ProductoWriteDto
@@ -143,7 +144,7 @@ class StoreViewModel(
                 _state.update {
                     it.copy(
                         saving = false,
-                        error = "No se pudo registrar la solicitud: ${e.message}",
+                        error = NetworkErrorMapper.traducir(e, "No se pudo registrar tu solicitud. Intenta nuevamente."),
                         exito = null
                     )
                 }
@@ -181,7 +182,7 @@ class StoreViewModel(
                 _state.update {
                     it.copy(
                         saving = false,
-                        error = "No se pudo cancelar tu solicitud: ${e.message}",
+                        error = NetworkErrorMapper.traducir(e, "No se pudo cancelar tu solicitud. Intenta nuevamente."),
                         exito = null
                     )
                 }
@@ -253,7 +254,11 @@ class StoreViewModel(
                 onGuardado()
             } catch (e: Exception) {
                 _state.update {
-                    it.copy(saving = false, error = "No se pudo guardar el producto: ${e.message}", exito = null)
+                    it.copy(
+                        saving = false,
+                        error = NetworkErrorMapper.traducir(e, "No se pudo guardar el producto. Intenta nuevamente."),
+                        exito = null
+                    )
                 }
             }
         }

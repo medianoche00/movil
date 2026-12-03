@@ -24,9 +24,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.unp.emprendepiura.core.network.rememberIsOnline
 import com.unp.emprendepiura.core.theme.appleBouncySpring
 import com.unp.emprendepiura.core.theme.appleSubRouteTransition
 import com.unp.emprendepiura.core.theme.appleTabTransition
+import com.unp.emprendepiura.core.ui.OfflineStatusBanner
 import com.unp.emprendepiura.domain.model.Conversacion
 import com.unp.emprendepiura.domain.model.EstadoEmprendimiento
 import com.unp.emprendepiura.domain.model.EstadoOrden
@@ -200,7 +202,30 @@ fun MarketplaceShellScreen(
         }
     }
 
-    val bannerError = ordersState.error ?: chatState.error ?: storeState.error ?: adminState.error ?: catalogState.error
+    val isOnline by rememberIsOnline()
+    var previoOnline by remember { mutableStateOf(isOnline) }
+
+    LaunchedEffect(isOnline) {
+        if (isOnline && !previoOnline) {
+            catalogVm.cargarCatalogo()
+            if (usuario != null && usuario.id.isNotBlank()) {
+                ordersVm.cargarMisOrdenes(usuario.id, silencioso = true)
+                tiendaAprobada?.id?.let { ordersVm.cargarOrdenesRecibidas(it, silencioso = true) }
+                chatVm.cargarConversaciones(usuario.id, storeState.miTienda?.id, silencioso = true)
+                storeVm.cargarMiTienda(usuario.id, silencioso = true)
+            }
+        }
+        previoOnline = isOnline
+    }
+
+    val mostrandoPantallaSinConexionCatalogo =
+        subRoute == MarketSubRoute.Tabs &&
+            currentTab == MarketTab.EXPLORAR &&
+            catalogState.productos.isEmpty() &&
+            catalogState.error != null
+
+    val catalogErrorParaBanner = if (mostrandoPantallaSinConexionCatalogo) null else catalogState.error
+    val bannerError = ordersState.error ?: chatState.error ?: storeState.error ?: adminState.error ?: catalogErrorParaBanner
     val bannerExito = ordersState.exito ?: chatState.exito ?: storeState.exito ?: adminState.exito ?: catalogState.infoBanner
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -768,6 +793,21 @@ fun MarketplaceShellScreen(
                     onVolver = { subRoute = MarketSubRoute.Tabs }
                 )
             }
+        }
+
+        if (bannerError == null && bannerExito == null) {
+            OfflineStatusBanner(
+                isOnline = isOnline,
+                onReintentar = {
+                    catalogVm.cargarCatalogo()
+                    if (usuario != null && usuario.id.isNotBlank()) {
+                        ordersVm.cargarMisOrdenes(usuario.id)
+                        tiendaAprobada?.id?.let { ordersVm.cargarOrdenesRecibidas(it) }
+                        chatVm.cargarConversaciones(usuario.id, storeState.miTienda?.id)
+                    }
+                },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
 
         SwipeableFeedbackBanner(

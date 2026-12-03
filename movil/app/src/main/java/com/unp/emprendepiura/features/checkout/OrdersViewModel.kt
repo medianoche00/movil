@@ -280,9 +280,13 @@ class OrdersViewModel(
                 cargaInicialCompraLista = true
 
                 _state.update { it.copy(loading = false, misOrdenes = enriquecidas) }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 if (!silencioso) {
-                    _state.update { it.copy(loading = false, error = "No se pudieron cargar tus pedidos.") }
+                    val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                        e,
+                        "No se pudieron cargar tus pedidos."
+                    )
+                    _state.update { it.copy(loading = false, error = msg) }
                 }
             }
         }
@@ -324,9 +328,13 @@ class OrdersViewModel(
                 cargaInicialVentaLista = true
 
                 _state.update { it.copy(loading = false, ordenesRecibidas = enriquecidas) }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 if (!silencioso) {
-                    _state.update { it.copy(loading = false, error = "No se pudieron cargar los pedidos recibidos.") }
+                    val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                        e,
+                        "No se pudieron cargar los pedidos recibidos."
+                    )
+                    _state.update { it.copy(loading = false, error = msg) }
                 }
             }
         }
@@ -408,7 +416,10 @@ class OrdersViewModel(
                 val msg = if (e.message?.contains("disponible para realizar pedidos", ignoreCase = true) == true) {
                     "Este emprendimiento no está disponible para realizar pedidos en este momento."
                 } else {
-                    e.message ?: "Error al procesar el pedido."
+                    com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                        e,
+                        "No pudimos procesar tu pedido. Intenta nuevamente."
+                    )
                 }
                 _state.update {
                     it.copy(
@@ -450,7 +461,11 @@ class OrdersViewModel(
                 }
                 _state.update { it.copy(loading = false, error = null, exito = mensajeExito) }
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = "No se pudo actualizar el pedido: ${e.message}", exito = null) }
+                val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                    e,
+                    "No se pudo actualizar el estado del pedido."
+                )
+                _state.update { it.copy(loading = false, error = msg, exito = null) }
             }
         }
     }
@@ -499,7 +514,11 @@ class OrdersViewModel(
                 }
                 onExito()
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = "Error al confirmar entrega: ${e.message}", exito = null) }
+                val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                    e,
+                    "No se pudo confirmar la entrega. Intenta nuevamente."
+                )
+                _state.update { it.copy(loading = false, error = msg, exito = null) }
             }
         }
     }
@@ -533,7 +552,11 @@ class OrdersViewModel(
                 }
                 onExito()
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = "No se pudo confirmar la recepción: ${e.message}", exito = null) }
+                val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                    e,
+                    "No se pudo confirmar la recepción. Intenta nuevamente."
+                )
+                _state.update { it.copy(loading = false, error = msg, exito = null) }
             }
         }
     }

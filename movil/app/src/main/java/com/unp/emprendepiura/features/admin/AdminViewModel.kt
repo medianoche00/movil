@@ -87,10 +87,14 @@ class AdminViewModel(
                         ordenes = snap.ordenes
                     )
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 if (!silencioso) {
+                    val msg = com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(
+                        e,
+                        "No se pudo cargar el panel administrativo."
+                    )
                     _state.update {
-                        it.copy(loading = false, error = "No se pudo cargar el panel administrativo.", exito = null)
+                        it.copy(loading = false, error = msg, exito = null)
                     }
                 }
             }

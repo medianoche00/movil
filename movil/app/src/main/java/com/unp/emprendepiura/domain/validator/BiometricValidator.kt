@@ -50,6 +50,12 @@ object BiometricValidator {
     }
 
     fun mapearError(e: Exception, dni: String): String {
+        if (com.unp.emprendepiura.core.network.NetworkErrorMapper.esTimeout(e)) {
+            return com.unp.emprendepiura.core.network.NetworkErrorMapper.MENSAJE_TIMEOUT
+        }
+        if (com.unp.emprendepiura.core.network.NetworkErrorMapper.esErrorDeConexion(e)) {
+            return com.unp.emprendepiura.core.network.NetworkErrorMapper.MENSAJE_SIN_INTERNET
+        }
         val msg = e.message.orEmpty()
         return when {
             msg.contains("DUPLICATE_DNI") || msg.contains("idx_usuarios_dni_unique") ->
@@ -58,9 +64,7 @@ object BiometricValidator {
                 "El correo electrónico ingresado ya está en uso."
             msg.contains("23505") || msg.contains("duplicate", ignoreCase = true) ->
                 "El DNI o correo ya se encuentra registrado."
-            msg.contains("network", ignoreCase = true) || msg.contains("Unable to resolve host", ignoreCase = true) ->
-                "Sin conexión con el servidor. Verifica tu internet e intenta nuevamente."
-            else -> "No se pudo completar la operación en la base de datos."
+            else -> "No se pudo completar la operación. Intenta nuevamente."
         }
     }
 }

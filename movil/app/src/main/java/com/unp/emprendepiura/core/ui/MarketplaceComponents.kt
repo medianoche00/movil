@@ -9,6 +9,10 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 
 fun iconoPorCategoria(nombreOCodigo: String): ImageVector {
     val norm = nombreOCodigo.lowercase()
@@ -41,6 +46,10 @@ fun ProductThumbnail(
     categoria: String,
     modifier: Modifier = Modifier
 ) {
+    var estadoCarga by remember(imageUrl) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
@@ -48,12 +57,33 @@ fun ProductThumbnail(
         contentAlignment = Alignment.Center
     ) {
         if (imageUrl.isNotBlank()) {
+            val cargando = estadoCarga is AsyncImagePainter.State.Loading ||
+                estadoCarga is AsyncImagePainter.State.Empty
+            val fallo = estadoCarga is AsyncImagePainter.State.Error
+
+            if (cargando) {
+                SkeletonBlock(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onState = { estadoCarga = it },
                 modifier = Modifier.fillMaxSize()
             )
+
+            if (fallo) {
+                Icon(
+                    imageVector = iconoPorCategoria(categoria),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                    modifier = Modifier.size(34.dp)
+                )
+            }
         } else {
             Icon(
                 imageVector = iconoPorCategoria(categoria),

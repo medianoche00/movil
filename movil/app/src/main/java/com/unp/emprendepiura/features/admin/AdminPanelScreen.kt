@@ -120,9 +120,7 @@ fun AdminPanelScreen(
             }
 
             if (state.loading && state.emprendimientos.isEmpty() && state.usuarios.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                com.unp.emprendepiura.core.ui.AdminDashboardSkeleton()
             } else {
                 when (subTab) {
                     0 -> AdminStatsTab(

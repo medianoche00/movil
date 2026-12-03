@@ -152,20 +152,25 @@ fun MiTiendaScreen(
                 }
             }
 
-            if (storeState.misProductos.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyStateBox(
-                        icon = Icons.Default.Inventory2,
-                        titulo = "Aún no publicas productos",
-                        subtitulo = "Usa el botón + para agregar tu primer artículo al catálogo.",
-                        accionTexto = "Publicar producto",
-                        onAccionClick = {
-                            productoEnEdicion = null
-                            editorAbierto = true
-                        }
-                    )
+            when {
+                storeState.loading && storeState.misProductos.isEmpty() -> {
+                    com.unp.emprendepiura.core.ui.MiTiendaSkeleton()
                 }
-            } else {
+                storeState.misProductos.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyStateBox(
+                            icon = Icons.Default.Inventory2,
+                            titulo = "Aún no publicas productos",
+                            subtitulo = "Usa el botón + para agregar tu primer artículo al catálogo.",
+                            accionTexto = "Publicar producto",
+                            onAccionClick = {
+                                productoEnEdicion = null
+                                editorAbierto = true
+                            }
+                        )
+                    }
+                }
+                else -> {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -211,6 +216,7 @@ fun MiTiendaScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

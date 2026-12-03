@@ -994,7 +994,7 @@ class ChatViewModel(
                 "Por el momento no es posible enviar mensajes en esta conversación."
             }
         } else {
-            mensajeDefecto
+            com.unp.emprendepiura.core.network.NetworkErrorMapper.traducir(e, mensajeDefecto)
         }
         _state.update {
             it.copy(
