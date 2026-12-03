@@ -749,7 +749,7 @@ VALUES
         'Caja x6 Chocotejas de Algarrobina y Pecana',
         'Chocotejas caseras rellenas de manjar blanco de olla, pecana tostada y toque de algarrobina piurana. Entrega entre clases en la Explanada.',
         15.00, 18,
-        'https://live.staticflickr.com/7344/9104043188_0fb018b7ab_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-01.jpg',
         'Campus UNP', 'ACTIVO', TRUE, NOW() - INTERVAL '20 days'
     ),
     (
@@ -759,7 +759,7 @@ VALUES
         'Chifles Piuranos Crocantes + Cancha Serrana (250g)',
         'Plátano bellaco verde frito al día con sal de Sechura y cancha crocante. Bolsa resellable ideal para media tarde.',
         8.50, 30,
-        'https://live.staticflickr.com/5218/5421745396_f40eb5d281.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-02.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '19 days'
     ),
     (
@@ -769,7 +769,7 @@ VALUES
         'Natilla Piurana Tradicional de Leche de Cabra (500g)',
         'Receta tradicional en frasco de vidrio sellado. Ideal para compartir o llevar a casa. Recojo en Puerta Principal UNP o Castilla.',
         18.00, 12,
-        'https://live.staticflickr.com/3069/2985397478_c80f527163_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-03.jpg',
         'Castilla', 'ACTIVO', TRUE, NOW() - INTERVAL '18 days'
     ),
     (
@@ -779,7 +779,7 @@ VALUES
         'Pack x4 Brownies Melcochudos con Fudge y Nueces',
         'Horneados cada mañana con cacao de Morropón. Presentación en cajita kraft con servilletas.',
         14.00, 9,
-        'https://live.staticflickr.com/4048/4368352089_6e8d771a76_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-04.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '10 days'
     ),
 
@@ -791,7 +791,7 @@ VALUES
         'Sombrero de Paja Toquilla Catacaos (Tejido Fino)',
         'Tejido artesanalmente en Catacaos con cinta negra ajustable. Protección fresca y ligera para el sol piurano y salidas de campo.',
         48.00, 10,
-        'https://live.staticflickr.com/3076/2808288019_5ee510b51d_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-05.jpg',
         'Piura Centro', 'ACTIVO', TRUE, NOW() - INTERVAL '22 days'
     ),
     (
@@ -801,7 +801,7 @@ VALUES
         'Bolso Tejido Artesanal de Fibra Natural con Forro',
         'Hecho a mano por artesanas de Narihualá y Catacaos. Resistente, con cierre interno y espacio para cuadernos A4.',
         32.00, 11,
-        'https://live.staticflickr.com/1741/40776081110_e606152404_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-06.jpg',
         'Piura Centro', 'ACTIVO', FALSE, NOW() - INTERVAL '17 days'
     ),
     (
@@ -811,7 +811,7 @@ VALUES
         'Aretes de Filigrana en Plata 950 Diseño Dormilona',
         'Trabajo tradicional de orfebres de Catacaos en plata 950 certificada. Incluye estuche de regalo.',
         75.00, 5,
-        'https://live.staticflickr.com/3171/2809127988_7b0c69f40f_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-07.jpg',
         'Piura Centro', 'ACTIVO', TRUE, NOW() - INTERVAL '14 days'
     ),
     (
@@ -821,7 +821,7 @@ VALUES
         'Individuales de Paja Toquilla (Set x4 Unidades)',
         'Tejido natural de 32 cm de diámetro, fáciles de limpiar. Edición limitada.',
         42.00, 4,
-        'https://live.staticflickr.com/8062/8236115649_6f3d0b2546_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-08.jpg',
         'Piura Centro', 'PAUSADO', FALSE, NOW() - INTERVAL '12 days'
     ),
 
@@ -833,7 +833,7 @@ VALUES
         'Soporte Plegable de Aluminio para Laptop (13" a 17")',
         'Base ergonómica regulable en 6 ángulos con topes antideslizantes y funda de tela. Mejora la ventilación de tu laptop.',
         34.00, 14,
-        'https://live.staticflickr.com/7245/7186476574_1c25deb36d_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-09.jpg',
         'Castilla', 'ACTIVO', TRUE, NOW() - INTERVAL '21 days'
     ),
     (
@@ -843,7 +843,7 @@ VALUES
         'Mantenimiento Preventivo + Pasta Térmica Arctic MX-4',
         'Limpieza interna completa de ventiladores, cambio de pasta térmica y optimización de Windows/Linux en el mismo día.',
         45.00, 8,
-        'https://live.staticflickr.com/2525/3820393243_92ba7ef67e_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-10.jpg',
         'Castilla', 'ACTIVO', TRUE, NOW() - INTERVAL '19 days'
     ),
     (
@@ -853,7 +853,7 @@ VALUES
         'Hub USB-C 6 en 1 (HDMI 4K, 3x USB 3.0, SD/TF)',
         'Carcasa de aluminio disipador, plug & play para exposiciones en proyector y transferencia rápida de archivos.',
         59.00, 7,
-        'https://live.staticflickr.com/65535/49876543210_abcdef1234_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-11.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '11 days'
     ),
     (
@@ -863,7 +863,7 @@ VALUES
         'Mouse Inalámbrico Silencioso Dual (Bluetooth + USB)',
         'Batería recargable por USB-C, 3 niveles de DPI y clic silencioso ideal para estudiar en la Biblioteca Central UNP.',
         38.00, 10,
-        'https://live.staticflickr.com/3712/10256734124_8c7a3d91b0_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-12.jpg',
         'Castilla', 'ACTIVO', FALSE, NOW() - INTERVAL '7 days'
     ),
 
@@ -875,7 +875,7 @@ VALUES
         'Polo Algodón Pima Piurano Oversize (Tallas S, M, L)',
         'Algodón pima 100% jersey 20/1 súper fresco para el clima de Piura. Colores: blanco hueso, arena y negro.',
         38.00, 20,
-        'https://live.staticflickr.com/3641/3474684226_296a8d320a.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-13.jpg',
         'Miraflores / Los Ejidos', 'ACTIVO', TRUE, NOW() - INTERVAL '18 days'
     ),
     (
@@ -885,7 +885,7 @@ VALUES
         'Tote Bag de Tocuyo Grueso Estampado "Sol de Piura"',
         'Bolsa ecológica reforzada con bolsillo interno para celular y llaves. Entra una laptop de 15 pulgadas sin problema.',
         22.00, 16,
-        'https://live.staticflickr.com/4122/4853920144_2c8b4f19a3_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-14.jpg',
         'Miraflores / Los Ejidos', 'ACTIVO', FALSE, NOW() - INTERVAL '15 days'
     ),
     (
@@ -895,7 +895,7 @@ VALUES
         'Gorra Drill Bordada Minimalista (Unisex)',
         'Visera curva con hebilla metálica trasera, tela respirable en colores beige, verde olivo y azul marino.',
         28.00, 12,
-        'https://live.staticflickr.com/2438/3791248501_4c9f8b2d1a_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-15.jpg',
         'Castilla', 'ACTIVO', FALSE, NOW() - INTERVAL '9 days'
     ),
     (
@@ -905,7 +905,7 @@ VALUES
         'Pack x3 Medias Deportivas Algodón Peinado',
         'Puño suave que no aprieta y planta acolchada. Talla estándar 37-43.',
         19.00, 22,
-        'https://live.staticflickr.com/5124/5312987412_9f8a7c6b5d_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-16.jpg',
         'Miraflores / Los Ejidos', 'ACTIVO', FALSE, NOW() - INTERVAL '6 days'
     ),
 
@@ -917,7 +917,7 @@ VALUES
         'Kit Apuntes + Cuaderno Anillado A4 Ingeniería (180 hojas)',
         'Cuaderno cuadriculado pasta dura laminada, 5 separadores de colores, 4 resaltadores pastel y block de notas adhesivas.',
         24.00, 15,
-        'https://live.staticflickr.com/4099/4827013488_60953318d3_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-17.jpg',
         'Campus UNP', 'ACTIVO', TRUE, NOW() - INTERVAL '16 days'
     ),
     (
@@ -927,7 +927,7 @@ VALUES
         'Guía Resuelta de Cálculo I y II (Exámenes UNP 2021-2025)',
         'Compendio anillado de 110 páginas con prácticas calificadas, parciales y finales resueltos paso a paso.',
         16.00, 20,
-        'https://live.staticflickr.com/3015/2612849012_1a2b3c4d5e_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-18.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '13 days'
     ),
     (
@@ -937,7 +937,7 @@ VALUES
         'Formulario Plastificado de Física, Derivadas e Integrales',
         'Juego de 3 láminas doble cara tamaño A5 plastificadas en mica gruesa resistente a humedad.',
         7.00, 35,
-        'https://live.staticflickr.com/4012/4512389012_5e4d3c2b1a_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-19.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '11 days'
     ),
     (
@@ -947,7 +947,7 @@ VALUES
         'Servicio de Impresión a Color + Anillado (Hasta 50 hojas)',
         'Envías tu PDF por el chat y recoges tu trabajo impreso y anillado en Facultad de Ingeniería Industrial en 20 minutos.',
         12.50, 25,
-        'https://live.staticflickr.com/2314/2198341209_9a8b7c6d5e_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-20.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '8 days'
     ),
 
@@ -959,7 +959,7 @@ VALUES
         'Café Molido Artesanal de Canchaque (Bolsa 250g)',
         'Tueste medio con notas a chocolate y panela, cultivado en la sierra de Piura. Molido fino para cafetera o prensa francesa.',
         24.00, 14,
-        'https://live.staticflickr.com/3412/3298123456_7f6e5d4c3b_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-21.jpg',
         'Castilla', 'ACTIVO', TRUE, NOW() - INTERVAL '15 days'
     ),
     (
@@ -969,7 +969,7 @@ VALUES
         'Cold Brew Piurano de Café de Altura (Botella 350ml)',
         'Extracción en frío de 16 horas, suave y refrescante. Sin azúcar añadida, ideal para estudiar con calor.',
         9.50, 20,
-        'https://live.staticflickr.com/4215/3498761234_2b3c4d5e6f_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-22.jpg',
         'Campus UNP', 'ACTIVO', FALSE, NOW() - INTERVAL '10 days'
     ),
     (
@@ -979,7 +979,7 @@ VALUES
         'Combo Desayuno UNP: Sándwich de Pollo + Jugo de Maracuyá',
         'Pan ciabatta fresco con pollo deshilachado, palta y crema de aceituna + vaso de 400ml de maracuyá helado.',
         11.00, 16,
-        'https://live.staticflickr.com/3891/14567890123_6d5e4f3a2b_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-23.jpg',
         'Campus UNP', 'ACTIVO', TRUE, NOW() - INTERVAL '5 days'
     ),
     (
@@ -989,7 +989,7 @@ VALUES
         'Algarrobina Pura de Tambogrande (Botella de Vidrio 500g)',
         '100% concentrado natural de algarrobo sin preservantes. Perfecta para jugos, postres y desayunos.',
         20.00, 11,
-        'https://live.staticflickr.com/5012/5489012345_1c2d3e4f5a_b.jpg',
+        'https://emprendepiura-media.s3.us-east-1.amazonaws.com/productos/prod-24.jpg',
         'Castilla', 'ACTIVO', FALSE, NOW() - INTERVAL '4 days'
     );
 
