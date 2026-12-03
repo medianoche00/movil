@@ -32,6 +32,8 @@
 --   COMPRADOR:   DNI 74829103 (Marco Antonio Garcia Morales)
 -- ============================================================================
 
+SET client_encoding = 'UTF8';
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ----------------------------------------------------------------------------

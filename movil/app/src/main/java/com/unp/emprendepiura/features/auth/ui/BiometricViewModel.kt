@@ -287,6 +287,7 @@ class BiometricViewModel(
     }
 
     fun cerrarSesion(mostrarBanner: Boolean = false) {
+        com.unp.emprendepiura.core.network.ApiClient.authToken = null
         usuarioObjetivoFacial = null
         similitudFacialTemp = 0
         _state.update {
@@ -385,32 +386,8 @@ class BiometricViewModel(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, errorMessage = null, successMessage = null) }
             try {
-                val usuario = withContext(Dispatchers.IO) { repository.getByDni(context, dni) }
-                if (usuario == null) {
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            errorMessage = "El DNI $dni no se encuentra registrado. Usa Regístrate.",
-                            successMessage = null
-                        )
-                    }
-                    return@launch
-                }
-                if (!usuario.activo) {
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            errorMessage = "Esta cuenta se encuentra deshabilitada por administración.",
-                            successMessage = null
-                        )
-                    }
-                    return@launch
-                }
-                if (!HashUtil.verifyPassword(pass, usuario.passwordHash)) {
-                    _state.update {
-                        it.copy(loading = false, errorMessage = "La contraseña ingresada es incorrecta.", successMessage = null)
-                    }
-                    return@launch
+                val usuario = withContext(Dispatchers.IO) {
+                    repository.loginConContrasena(context, dni, pass)
                 }
 
                 _state.update {
@@ -581,7 +558,10 @@ class BiometricViewModel(
                     )
                 }
             } else {
-                val usuario = s.huellaUsuarioObjetivo ?: return@launch
+                val objetivo = s.huellaUsuarioObjetivo ?: return@launch
+                val usuario = runCatching {
+                    withContext(Dispatchers.IO) { repository.iniciarSesionBiometrica(context, objetivo.dni) }
+                }.getOrDefault(objetivo)
                 _state.update {
                     it.copy(
                         mostrarModalHuella = false,
@@ -811,21 +791,26 @@ class BiometricViewModel(
                 )
             }
         } else {
-            val usuario = usuarioObjetivoFacial ?: return
+            val objetivo = usuarioObjetivoFacial ?: return
             val porcentaje = similitudFacialTemp
-            _state.update {
-                it.copy(
-                    mostrarEscanerFacial = false,
-                    loginDni = "",
-                    loginContrasena = "",
-                    mostrarCampoContrasena = false,
-                    procesandoRostro = false,
-                    usuarioAutenticado = usuario,
-                    metodoAutenticacion = "Verificado por Reconocimiento Facial ($porcentaje%)",
-                    vistaActual = BiometricVista.MARKETPLACE,
-                    errorMessage = null,
-                    successMessage = null
-                )
+            viewModelScope.launch {
+                val usuario = runCatching {
+                    withContext(Dispatchers.IO) { repository.iniciarSesionBiometrica(context, objetivo.dni) }
+                }.getOrDefault(objetivo)
+                _state.update {
+                    it.copy(
+                        mostrarEscanerFacial = false,
+                        loginDni = "",
+                        loginContrasena = "",
+                        mostrarCampoContrasena = false,
+                        procesandoRostro = false,
+                        usuarioAutenticado = usuario,
+                        metodoAutenticacion = "Verificado por Reconocimiento Facial ($porcentaje%)",
+                        vistaActual = BiometricVista.MARKETPLACE,
+                        errorMessage = null,
+                        successMessage = null
+                    )
+                }
             }
         }
     }

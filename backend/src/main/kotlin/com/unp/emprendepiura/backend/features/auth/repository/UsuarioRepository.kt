@@ -114,6 +114,45 @@ class UsuarioRepository(private val db: DatabaseFactory) {
         }
     }
 
+    suspend fun upsertByDni(req: com.unp.emprendepiura.backend.features.auth.dto.UsuarioUpsertRequest): UsuarioDto =
+        db.dbQuery { conn ->
+            val sql = """
+                INSERT INTO public.usuarios (
+                    dni, nombre, correo, telefono, password_hash,
+                    zona_piura, huella, imagen_facial, vector_facial, avatar_url
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (dni) DO UPDATE SET
+                    nombre        = EXCLUDED.nombre,
+                    correo        = EXCLUDED.correo,
+                    telefono      = EXCLUDED.telefono,
+                    password_hash = CASE WHEN EXCLUDED.password_hash <> '' THEN EXCLUDED.password_hash ELSE public.usuarios.password_hash END,
+                    zona_piura    = EXCLUDED.zona_piura,
+                    huella        = EXCLUDED.huella,
+                    imagen_facial = EXCLUDED.imagen_facial,
+                    vector_facial = EXCLUDED.vector_facial,
+                    avatar_url    = EXCLUDED.avatar_url
+                RETURNING id, dni, nombre, correo, telefono, rol,
+                          zona_piura, huella, imagen_facial, vector_facial, avatar_url, activo, creado_en
+            """.trimIndent()
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setString(1, req.dni.trim())
+                stmt.setString(2, req.nombre.trim())
+                stmt.setString(3, req.correo.trim().lowercase())
+                stmt.setString(4, req.telefono.trim())
+                stmt.setString(5, req.passwordHash)
+                stmt.setString(6, req.zonaPiura.trim())
+                stmt.setString(7, req.huella)
+                stmt.setString(8, req.imagenFacial)
+                stmt.setString(9, req.vectorFacial)
+                stmt.setString(10, req.avatarUrl)
+                stmt.executeQuery().use { rs ->
+                    rs.next()
+                    rs.toUsuarioDto()
+                }
+            }
+        }
+
     private fun ResultSet.toUsuarioDto() = UsuarioDto(
         id = getString("id"),
         dni = getString("dni"),

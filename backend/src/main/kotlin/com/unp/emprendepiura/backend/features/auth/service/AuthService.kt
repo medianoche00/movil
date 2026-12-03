@@ -82,4 +82,28 @@ class AuthService(
 
     suspend fun getActiveBiometricProfiles(): List<UsuarioDto> =
         usuarioRepository.listActiveBiometricProfiles()
+
+    suspend fun getByDni(dni: String): UsuarioDto? =
+        usuarioRepository.findByDniWithHash(dni.trim())?.usuario
+
+    suspend fun biometricLogin(dni: String): AuthResponse {
+        val cleanDni = dni.trim()
+        val record = usuarioRepository.findByDniWithHash(cleanDni)
+            ?: throw NotFoundException("Usuario con DNI $cleanDni no encontrado.")
+        if (!record.usuario.activo) {
+            throw ForbiddenException("Tu cuenta ha sido desactivada por un administrador.")
+        }
+        val token = jwtService.generateToken(record.usuario.id, record.usuario.dni, record.usuario.rol)
+        return AuthResponse(token = token, usuario = record.usuario)
+    }
+
+    suspend fun upsertByDni(request: com.unp.emprendepiura.backend.features.auth.dto.UsuarioUpsertRequest): AuthResponse {
+        val dni = request.dni.trim()
+        if (dni.length != 8 || !dni.all { it.isDigit() }) {
+            throw BadRequestException("El DNI debe tener exactamente 8 dígitos.")
+        }
+        val saved = usuarioRepository.upsertByDni(request)
+        val token = jwtService.generateToken(saved.id, saved.dni, saved.rol)
+        return AuthResponse(token = token, usuario = saved)
+    }
 }

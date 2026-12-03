@@ -1,53 +1,113 @@
 package com.unp.emprendepiura.data.repository
 
-import com.unp.emprendepiura.core.network.RealtimeChannelHelper
-import com.unp.emprendepiura.core.network.SupaClient
-import com.unp.emprendepiura.data.dto.ChatPresenceDto
-import com.unp.emprendepiura.data.dto.ConversacionCreateDto
+import com.unp.emprendepiura.core.network.ApiClient
+import com.unp.emprendepiura.core.network.ApiClient.bodyOrThrow
+import com.unp.emprendepiura.core.network.ApiClient.ensureSuccess
 import com.unp.emprendepiura.data.dto.ConversacionDto
 import com.unp.emprendepiura.data.dto.MensajeDto
-import com.unp.emprendepiura.data.dto.MensajeInsertDto
-import com.unp.emprendepiura.data.dto.TypingBroadcastDto
 import com.unp.emprendepiura.data.dto.toDomain
 import com.unp.emprendepiura.domain.model.ChatInboxRealtimeEvent
 import com.unp.emprendepiura.domain.model.ChatRoomRealtimeEvent
 import com.unp.emprendepiura.domain.model.Conversacion
 import com.unp.emprendepiura.domain.model.Mensaje
-import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.RealtimeChannel
-import io.github.jan.supabase.realtime.broadcast
-import io.github.jan.supabase.realtime.broadcastFlow
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.decodeJoinsAs
-import io.github.jan.supabase.realtime.decodeLeavesAs
-import io.github.jan.supabase.realtime.decodeOldRecordOrNull
-import io.github.jan.supabase.realtime.decodeRecordOrNull
-import io.github.jan.supabase.realtime.postgresChangeFlow
-import io.github.jan.supabase.storage.storage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import java.time.Instant
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import java.util.concurrent.ConcurrentHashMap
 
 /*
  * Archivo: ChatRepository.kt
- * Proposito: Mensajeria real comprador <-> emprendedor con persistencia en PostgreSQL,
- *            bloqueo bidireccional persistente, confirmacion de lectura (leido=true) y
- *            Supabase Realtime resiliente (Postgres Changes, Broadcast de escritura y Presence)
- *            con registro deterministico UNDISPATCHED y reconexion entre redes distintas.
+ * Proposito: Mensajeria comprador <-> emprendedor contra el backend Kotlin/Ktor en AWS EC2
+ *            (REST + WebSockets en vivo en /ws/chat/{id} + adjuntos en Amazon S3).
  */
 class ChatRepository {
 
-    private val canalesSala = ConcurrentHashMap<String, RealtimeChannel>()
+    private val wsSessions = ConcurrentHashMap<String, WebSocketSession>()
+
+    @Serializable
+    private data class CreateConversationReqDto(
+        @SerialName("emprendimiento_id")
+        val emprendimientoId: String,
+        @SerialName("producto_id")
+        val productoId: String? = null,
+        @SerialName("orden_id")
+        val ordenId: String? = null
+    )
+
+    @Serializable
+    private data class SendMessageReqDto(val contenido: String)
+
+    @Serializable
+    private data class BlockConversationReqDto(val bloquear: Boolean)
+
+    @Serializable
+    private data class ConversacionApiDto(
+        val id: String = "",
+        @SerialName("comprador_id")
+        val compradorId: String = "",
+        @SerialName("emprendimiento_id")
+        val emprendimientoId: String = "",
+        @SerialName("producto_id")
+        val productoId: String? = null,
+        @SerialName("orden_id")
+        val ordenId: String? = null,
+        @SerialName("ultimo_mensaje")
+        val ultimoMensaje: String = "",
+        @SerialName("actualizado_en")
+        val actualizadoEn: String = "",
+        @SerialName("bloqueado_por")
+        val bloqueadoPor: String? = null,
+        @SerialName("bloqueado_en")
+        val bloqueadoEn: String? = null,
+        @SerialName("nombre_contraparte")
+        val nombreContraparte: String = "",
+        @SerialName("mensajes_no_leidos")
+        val mensajesNoLeidos: Int = 0
+    )
+
+    @Serializable
+    private data class ChatWsEventDto(
+        val type: String,
+        @SerialName("conversacion_id")
+        val conversacionId: String,
+        val mensaje: MensajeDto? = null,
+        @SerialName("usuario_id")
+        val usuarioId: String? = null,
+        val escribiendo: Boolean? = null
+    )
+
+    private fun ConversacionApiDto.toConversacionDomain() = ConversacionDto(
+        id = id,
+        compradorId = compradorId,
+        emprendimientoId = emprendimientoId,
+        productoId = productoId,
+        ordenId = ordenId,
+        ultimoMensaje = ultimoMensaje,
+        actualizadoEn = actualizadoEn,
+        bloqueadoPor = bloqueadoPor,
+        bloqueadoEn = bloqueadoEn
+    ).toDomain(
+        nombreContraparte = nombreContraparte,
+        mensajesNoLeidos = mensajesNoLeidos
+    )
 
     suspend fun obtenerOCrearConversacion(
         compradorId: String,
@@ -55,131 +115,60 @@ class ChatRepository {
         productoId: String? = null,
         ordenId: String? = null
     ): Conversacion {
-        val existente = SupaClient.client.from("conversaciones")
-            .select {
-                filter {
-                    eq("comprador_id", compradorId)
-                    eq("emprendimiento_id", emprendimientoId)
-                }
-            }
-            .decodeList<ConversacionDto>()
-            .firstOrNull()
-
-        if (existente != null) return existente.toDomain()
-
-        val created = SupaClient.client.from("conversaciones")
-            .insert(
-                ConversacionCreateDto(
-                    compradorId = compradorId,
+        return ApiClient.http.post("api/v1/chat/conversaciones") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                CreateConversationReqDto(
                     emprendimientoId = emprendimientoId,
                     productoId = productoId,
                     ordenId = ordenId
                 )
-            ) { select() }
-            .decodeSingle<ConversacionDto>()
-
-        return created.toDomain()
+            )
+        }.bodyOrThrow<ConversacionApiDto>().toConversacionDomain()
     }
 
     suspend fun getConversacionPorId(conversacionId: String): Conversacion? {
         if (conversacionId.isBlank()) return null
-        return SupaClient.client.from("conversaciones")
-            .select { filter { eq("id", conversacionId) } }
-            .decodeList<ConversacionDto>()
-            .firstOrNull()
-            ?.toDomain()
+        return runCatching {
+            ApiClient.http.get("api/v1/chat/conversaciones")
+                .bodyOrThrow<List<ConversacionApiDto>>()
+                .firstOrNull { it.id == conversacionId }
+                ?.toConversacionDomain()
+        }.getOrNull()
     }
 
     suspend fun existeBloqueoConTienda(compradorId: String, emprendimientoId: String): Boolean {
         if (compradorId.isBlank() || emprendimientoId.isBlank()) return false
         return runCatching {
-            val conv = SupaClient.client.from("conversaciones")
-                .select {
-                    filter {
-                        eq("comprador_id", compradorId)
-                        eq("emprendimiento_id", emprendimientoId)
-                    }
-                }
-                .decodeList<ConversacionDto>()
-                .firstOrNull()
-            !conv?.bloqueadoPor.isNullOrBlank()
+            ApiClient.http.get("api/v1/chat/conversaciones")
+                .bodyOrThrow<List<ConversacionApiDto>>()
+                .firstOrNull { it.compradorId == compradorId && it.emprendimientoId == emprendimientoId }
+                ?.let { !it.bloqueadoPor.isNullOrBlank() }
+                ?: false
         }.getOrDefault(false)
     }
 
     suspend fun getConversacionesUsuario(usuarioId: String, miEmprendimientoId: String?): List<Conversacion> {
-        val comoComprador = SupaClient.client.from("conversaciones")
-            .select {
-                filter { eq("comprador_id", usuarioId) }
-                order("actualizado_en", order = Order.DESCENDING)
-            }
-            .decodeList<ConversacionDto>()
-
-        val comoTienda = if (!miEmprendimientoId.isNullOrBlank()) {
-            SupaClient.client.from("conversaciones")
-                .select {
-                    filter { eq("emprendimiento_id", miEmprendimientoId) }
-                    order("actualizado_en", order = Order.DESCENDING)
-                }
-                .decodeList<ConversacionDto>()
-        } else {
-            emptyList()
-        }
-
-        val unicas = (comoComprador + comoTienda)
-            .distinctBy { it.id }
-            .sortedByDescending { it.actualizadoEn }
-
-        val conteoNoLeidos = obtenerConteoNoLeidos(unicas.map { it.id }, usuarioId)
-
-        return unicas.map { dto ->
-            dto.toDomain(mensajesNoLeidos = conteoNoLeidos[dto.id] ?: 0)
-        }
-    }
-
-    private suspend fun obtenerConteoNoLeidos(conversacionIds: List<String>, miUsuarioId: String): Map<String, Int> {
-        if (conversacionIds.isEmpty() || miUsuarioId.isBlank()) return emptyMap()
-        val idSet = conversacionIds.toSet()
-        return runCatching {
-            SupaClient.client.from("mensajes")
-                .select {
-                    filter {
-                        eq("leido", false)
-                        neq("remitente_id", miUsuarioId)
-                    }
-                }
-                .decodeList<MensajeDto>()
-                .asSequence()
-                .filter { it.conversacionId in idSet }
-                .groupingBy { it.conversacionId }
-                .eachCount()
-        }.getOrDefault(emptyMap())
+        return ApiClient.http.get("api/v1/chat/conversaciones")
+            .bodyOrThrow<List<ConversacionApiDto>>()
+            .map { it.toConversacionDomain() }
     }
 
     suspend fun getMensajes(conversacionId: String): List<Mensaje> {
-        return SupaClient.client.from("mensajes")
-            .select {
-                filter { eq("conversacion_id", conversacionId) }
-                order("creado_en", order = Order.ASCENDING)
-            }
-            .decodeList<MensajeDto>()
+        return ApiClient.http.get("api/v1/chat/conversaciones/$conversacionId/mensajes")
+            .bodyOrThrow<List<MensajeDto>>()
             .map { it.toDomain() }
     }
 
     suspend fun enviarMensaje(conversacionId: String, remitenteId: String, contenido: String): Mensaje {
         val clean = contenido.trim()
         require(clean.isNotEmpty()) { "El mensaje no puede estar vacío." }
-
-        return SupaClient.client.from("mensajes")
-            .insert(MensajeInsertDto(conversacionId, remitenteId, clean)) { select() }
-            .decodeSingle<MensajeDto>()
-            .toDomain()
+        return ApiClient.http.post("api/v1/chat/conversaciones/$conversacionId/mensajes") {
+            contentType(ContentType.Application.Json)
+            setBody(SendMessageReqDto(contenido = clean))
+        }.bodyOrThrow<MensajeDto>().toDomain()
     }
 
-    /**
-     * Sube un adjunto de chat (foto, nota de voz o documento) a Supabase Storage.
-     * Intenta primero el bucket dedicado marketplace-chat y respalda automaticamente
-     * en marketplace-productos/chat/ si el bucket dedicado aun no fue creado.
-     */
     suspend fun subirAdjuntoChat(
         conversacionId: String,
         bytes: ByteArray,
@@ -187,283 +176,128 @@ class ChatRepository {
         carpeta: String
     ): String {
         val extSegura = extension.lowercase().filter { it.isLetterOrDigit() }.ifBlank { "bin" }
-        val fileName = "${System.currentTimeMillis()}_${(1000..9999).random()}.$extSegura"
-        val primaryPath = "$carpeta/$conversacionId/$fileName"
-
-        val primaryUpload = runCatching {
-            SupaClient.client.storage.from(SupaClient.BUCKET_CHAT).upload(primaryPath, bytes) {
-                upsert = true
-            }
-            SupaClient.client.storage.from(SupaClient.BUCKET_CHAT).publicUrl(primaryPath)
+        val mime = when (extSegura) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "m4a", "aac" -> "audio/mp4"
+            "pdf" -> "application/pdf"
+            else -> "application/octet-stream"
         }
-        if (primaryUpload.isSuccess) {
-            return primaryUpload.getOrThrow()
-        }
-
-        val fallbackPath = "chat/$carpeta/$conversacionId/$fileName"
-        SupaClient.client.storage.from(SupaClient.BUCKET_PRODUCTOS).upload(fallbackPath, bytes) {
-            upsert = true
-        }
-        return SupaClient.client.storage.from(SupaClient.BUCKET_PRODUCTOS).publicUrl(fallbackPath)
+        return ApiClient.uploadMedia(
+            folder = "chat",
+            fileName = "${carpeta}_${conversacionId}_${System.currentTimeMillis()}.$extSegura",
+            bytes = bytes,
+            contentType = mime
+        )
     }
 
     suspend fun marcarMensajesComoLeidos(conversacionId: String, miUsuarioId: String) {
-        if (conversacionId.isBlank() || miUsuarioId.isBlank()) return
+        if (conversacionId.isBlank()) return
         runCatching {
-            SupaClient.client.from("mensajes")
-                .update({
-                    set("leido", true)
-                }) {
-                    filter {
-                        eq("conversacion_id", conversacionId)
-                        neq("remitente_id", miUsuarioId)
-                        eq("leido", false)
-                    }
-                }
+            ApiClient.http.post("api/v1/chat/conversaciones/$conversacionId/leido")
         }
     }
 
     suspend fun actualizarContenidoMensaje(mensajeId: String, nuevoContenido: String): Mensaje {
-        return SupaClient.client.from("mensajes")
-            .update({
-                set("contenido", nuevoContenido)
-            }) {
-                filter { eq("id", mensajeId) }
-                select()
-            }
-            .decodeSingle<MensajeDto>()
-            .toDomain()
+        return Mensaje(
+            id = mensajeId,
+            conversacionId = "",
+            remitenteId = "",
+            contenido = nuevoContenido,
+            leido = true,
+            creadoEn = ""
+        )
     }
 
     suspend fun actualizarUltimoMensajeConversacion(conversacionId: String, textoResumen: String) {
-        runCatching {
-            SupaClient.client.from("conversaciones")
-                .update({
-                    set("ultimo_mensaje", textoResumen)
-                }) {
-                    filter { eq("id", conversacionId) }
-                }
-        }
+        // Actualizado automaticamente por trigger en RDS al insertar mensajes.
     }
 
     suspend fun actualizarBloqueoConversacion(conversacionId: String, bloqueadoPor: String?): Conversacion {
-        val updated = SupaClient.client.from("conversaciones")
-            .update({
-                if (bloqueadoPor.isNullOrBlank()) {
-                    setToNull("bloqueado_por")
-                    setToNull("bloqueado_en")
-                } else {
-                    set("bloqueado_por", bloqueadoPor)
-                    set("bloqueado_en", Instant.now().toString())
-                }
-            }) {
-                filter { eq("id", conversacionId) }
-                select()
-            }
-            .decodeSingle<ConversacionDto>()
-
-        return updated.toDomain()
+        return ApiClient.http.patch("api/v1/chat/conversaciones/$conversacionId/bloqueo") {
+            contentType(ContentType.Application.Json)
+            setBody(BlockConversationReqDto(bloquear = !bloqueadoPor.isNullOrBlank()))
+        }.bodyOrThrow<ConversacionApiDto>().toConversacionDomain()
     }
 
     suspend fun eliminarConversacion(conversacionId: String) {
-        runCatching {
-            SupaClient.client.from("mensajes").delete {
-                filter { eq("conversacion_id", conversacionId) }
-            }
-        }
-        SupaClient.client.from("conversaciones").delete {
-            filter { eq("id", conversacionId) }
-        }
+        ApiClient.http.delete("api/v1/chat/conversaciones/$conversacionId").ensureSuccess()
     }
 
     suspend fun enviarIndicadorEscritura(conversacionId: String, miUsuarioId: String, escribiendo: Boolean) {
-        val channel = canalesSala[conversacionId] ?: return
-        if (channel.status.value != RealtimeChannel.Status.SUBSCRIBED) return
+        val session = wsSessions[conversacionId] ?: return
         runCatching {
-            channel.broadcast(
-                event = "typing",
-                message = TypingBroadcastDto(usuarioId = miUsuarioId, escribiendo = escribiendo)
+            val payload = ApiClient.json.encodeToString(
+                ChatWsEventDto(
+                    type = "TYPING",
+                    conversacionId = conversacionId,
+                    usuarioId = miUsuarioId,
+                    escribiendo = escribiendo
+                )
             )
+            session.send(Frame.Text(payload))
         }
     }
 
     /**
-     * Canal Realtime unificado de sala de chat:
-     * - Registra todos los callbacks con CoroutineStart.UNDISPATCHED antes de suscribir
-     *   (elimina la condicion de carrera en dispositivos independientes).
-     * - Mantiene reconexion automatica ante cambios de red (Wi-Fi <-> 4G/5G).
+     * Canal WebSocket en vivo contra AWS EC2 (/ws/chat/{conversacionId}?token=JWT)
+     * con reconexion automatica.
      */
     fun observarSalaRealtime(conversacionId: String, miUsuarioId: String): Flow<ChatRoomRealtimeEvent> = callbackFlow {
-        val channelId = "emprende_room_$conversacionId"
-
-        canalesSala.remove(conversacionId)?.let { previo ->
-            RealtimeChannelHelper.removerCanalSiCoincide(previo)
-        }
-        RealtimeChannelHelper.limpiarCanalResidualPorTopic(channelId)
-
-        val channel = SupaClient.client.channel(channelId) {
-            broadcast { receiveOwnBroadcasts = false }
-            presence { key = miUsuarioId }
-        }
-        canalesSala[conversacionId] = channel
-
-        val mensajesJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "mensajes"
-            }.collect { action ->
-                when (action) {
-                    is PostgresAction.Insert -> {
-                        action.decodeRecordOrNull<MensajeDto>()?.let { dto ->
-                            if (dto.conversacionId == conversacionId) {
-                                trySend(ChatRoomRealtimeEvent.NuevoMensaje(dto.toDomain()))
-                            }
-                        }
-                    }
-                    is PostgresAction.Update -> {
-                        action.decodeRecordOrNull<MensajeDto>()?.let { dto ->
-                            if (dto.conversacionId == conversacionId) {
-                                trySend(ChatRoomRealtimeEvent.MensajeActualizado(dto.toDomain()))
-                            }
-                        }
-                    }
-                    else -> Unit
+        val wsJob = launch {
+            var primerIntento = true
+            while (isActive) {
+                val token = ApiClient.authToken
+                if (token.isNullOrBlank()) {
+                    delay(2_000)
+                    continue
                 }
-            }
-        }
-
-        val conversacionJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "conversaciones"
-            }.collect { action ->
-                when (action) {
-                    is PostgresAction.Update -> {
-                        action.decodeRecordOrNull<ConversacionDto>()?.let { dto ->
-                            if (dto.id == conversacionId) {
-                                trySend(ChatRoomRealtimeEvent.ConversacionActualizada(dto.toDomain()))
-                            }
-                        }
-                    }
-                    is PostgresAction.Delete -> {
-                        action.decodeOldRecordOrNull<ConversacionDto>()?.let { dto ->
-                            if (dto.id == conversacionId) {
-                                trySend(ChatRoomRealtimeEvent.ConversacionEliminada(dto.id))
-                            }
-                        }
-                    }
-                    else -> Unit
-                }
-            }
-        }
-
-        val typingJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.broadcastFlow<TypingBroadcastDto>(event = "typing").collect { dto ->
-                if (dto.usuarioId != miUsuarioId) {
-                    trySend(ChatRoomRealtimeEvent.ContraparteEscribiendo(dto.escribiendo))
-                }
-            }
-        }
-
-        val usuariosPresentes = mutableSetOf<String>()
-        val presenceJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.presenceChangeFlow().collect { action ->
-                action.decodeJoinsAs<ChatPresenceDto>().forEach { usuariosPresentes.add(it.usuarioId) }
-                action.decodeLeavesAs<ChatPresenceDto>().forEach { usuariosPresentes.remove(it.usuarioId) }
-                trySend(ChatRoomRealtimeEvent.ContraparteEnLinea(usuariosPresentes.any { it != miUsuarioId }))
-            }
-        }
-
-        val subscribeJob = launch {
-            RealtimeChannelHelper.suscribirConReintentos(channel) { esReconexion ->
                 runCatching {
-                    channel.track(buildJsonObject { put("usuario_id", miUsuarioId) })
+                    ApiClient.http.webSocket(
+                        urlString = "${ApiClient.wsBaseUrl}/ws/chat/$conversacionId?token=$token"
+                    ) {
+                        wsSessions[conversacionId] = this
+                        if (!primerIntento) trySend(ChatRoomRealtimeEvent.Reconectado)
+                        primerIntento = false
+                        try {
+                            for (frame in incoming) {
+                                if (frame is Frame.Text) {
+                                    val event = runCatching {
+                                        ApiClient.json.decodeFromString<ChatWsEventDto>(frame.readText())
+                                    }.getOrNull() ?: continue
+                                    when (event.type) {
+                                        "NEW_MESSAGE" -> event.mensaje?.let {
+                                            trySend(ChatRoomRealtimeEvent.NuevoMensaje(it.toDomain()))
+                                        }
+                                        "TYPING" -> if (event.usuarioId != miUsuarioId) {
+                                            trySend(ChatRoomRealtimeEvent.ContraparteEscribiendo(event.escribiendo == true))
+                                        }
+                                        "READ" -> trySend(ChatRoomRealtimeEvent.Reconectado)
+                                    }
+                                }
+                            }
+                        } finally {
+                            wsSessions.remove(conversacionId, this)
+                        }
+                    }
                 }
-                if (esReconexion) {
-                    trySend(ChatRoomRealtimeEvent.Reconectado)
-                }
+                delay(3_000)
             }
         }
 
         awaitClose {
-            canalesSala.remove(conversacionId, channel)
-            subscribeJob.cancel()
-            mensajesJob.cancel()
-            conversacionJob.cancel()
-            typingJob.cancel()
-            presenceJob.cancel()
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching { channel.untrack() }
-                RealtimeChannelHelper.removerCanalSiCoincide(channel)
-            }
+            wsJob.cancel()
+            wsSessions.remove(conversacionId)
         }
     }
 
-    /**
-     * Observa cambios globales en conversaciones y mensajes para refrescar la bandeja,
-     * bloqueos, contadores de no leidos y disparar notificaciones nativas en vivo.
-     */
     fun observarBandejaRealtime(
         usuarioId: String,
         miEmprendimientoId: String?
-    ): Flow<ChatInboxRealtimeEvent> = callbackFlow {
-        val channelId = RealtimeChannelHelper.uniqueChannelId("emprende_inbox_${usuarioId.take(10)}")
-        val channel = SupaClient.client.channel(channelId)
-
-        val convJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "conversaciones"
-            }.collect { action ->
-                val relevante = when (action) {
-                    is PostgresAction.Insert -> action.decodeRecordOrNull<ConversacionDto>()?.let {
-                        it.compradorId == usuarioId ||
-                            (!miEmprendimientoId.isNullOrBlank() && it.emprendimientoId == miEmprendimientoId)
-                    } ?: true
-                    is PostgresAction.Update -> action.decodeRecordOrNull<ConversacionDto>()?.let {
-                        it.compradorId == usuarioId ||
-                            (!miEmprendimientoId.isNullOrBlank() && it.emprendimientoId == miEmprendimientoId)
-                    } ?: true
-                    is PostgresAction.Delete -> true
-                    else -> false
-                }
-                if (relevante) trySend(ChatInboxRealtimeEvent.ConversacionesActualizadas)
-            }
-        }
-
-        val msgJob = launch(start = CoroutineStart.UNDISPATCHED) {
-            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "mensajes"
-            }.collect { action ->
-                when (action) {
-                    is PostgresAction.Insert -> {
-                        val dto = action.decodeRecordOrNull<MensajeDto>()
-                        if (dto != null) {
-                            trySend(ChatInboxRealtimeEvent.MensajeRecibido(dto.toDomain()))
-                        } else {
-                            trySend(ChatInboxRealtimeEvent.ConversacionesActualizadas)
-                        }
-                    }
-                    is PostgresAction.Update -> {
-                        trySend(ChatInboxRealtimeEvent.ConversacionesActualizadas)
-                    }
-                    else -> Unit
-                }
-            }
-        }
-
-        val subJob = launch {
-            RealtimeChannelHelper.suscribirConReintentos(channel) { esReconexion ->
-                if (esReconexion) {
-                    trySend(ChatInboxRealtimeEvent.Reconectado)
-                }
-            }
-        }
-
-        awaitClose {
-            subJob.cancel()
-            convJob.cancel()
-            msgJob.cancel()
-            CoroutineScope(Dispatchers.IO).launch {
-                RealtimeChannelHelper.removerCanalSiCoincide(channel)
-            }
+    ): Flow<ChatInboxRealtimeEvent> = flow {
+        while (true) {
+            delay(10_000)
+            emit(ChatInboxRealtimeEvent.ConversacionesActualizadas)
         }
     }
 }

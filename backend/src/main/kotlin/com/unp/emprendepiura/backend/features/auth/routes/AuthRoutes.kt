@@ -38,6 +38,26 @@ fun Route.authRoutes(authService: AuthService) {
             call.respond(HttpStatusCode.OK, authService.getActiveBiometricProfiles())
         }
 
+        get("/by-dni/{dni}") {
+            val dni = call.parameters["dni"] ?: throw BadRequestException("Falta el parámetro dni.")
+            val user = authService.getByDni(dni)
+            if (user == null) {
+                call.respond(HttpStatusCode.NoContent)
+            } else {
+                call.respond(HttpStatusCode.OK, user)
+            }
+        }
+
+        post("/biometric-login") {
+            val req = call.receive<com.unp.emprendepiura.backend.features.auth.dto.BiometricLoginRequest>()
+            call.respond(HttpStatusCode.OK, authService.biometricLogin(req.dni))
+        }
+
+        post("/upsert") {
+            val req = call.receive<com.unp.emprendepiura.backend.features.auth.dto.UsuarioUpsertRequest>()
+            call.respond(HttpStatusCode.OK, authService.upsertByDni(req))
+        }
+
         authenticate(JwtService.AUTH_JWT) {
             get("/me") {
                 val user = call.authenticatedUser()
